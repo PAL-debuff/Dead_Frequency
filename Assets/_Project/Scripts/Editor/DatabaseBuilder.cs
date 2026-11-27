@@ -51,8 +51,55 @@ namespace DeadFrequency.EditorTools
                 Zombie(ZombieType.Brute, "Riot Brute", hp: 320, speed: 1.6f, damage: 25, cooldown: 1.4f, radius: 0.8f, scale: 1.8f, resist: 0.85f, xp: 12,
                     new Color(0.38f, 0.48f, 0.35f), new Color(0.15f, 0.2f, 0.3f)),
             };
+            db.Items = new[]
+            {
+                Item(ItemId.FuelCan, "Fuel Can", new Color(0.85f, 0.15f, 0.1f), new Vector3(0.4f, 0.55f, 0.25f), heavy: true),
+                Item(ItemId.SparkPlug, "Spark Plug", new Color(0.78f, 0.78f, 0.82f), new Vector3(0.18f, 0.38f, 0.18f)),
+                Item(ItemId.Battery, "Car Battery", new Color(0.95f, 0.75f, 0.1f), new Vector3(0.45f, 0.32f, 0.3f), heavy: true),
+                Item(ItemId.CircuitBoard, "Circuit Board", new Color(0.1f, 0.65f, 0.25f), new Vector3(0.5f, 0.08f, 0.4f)),
+                Item(ItemId.Bandage, "Bandages", new Color(0.95f, 0.95f, 0.92f), new Vector3(0.3f, 0.25f, 0.3f)),
+                Item(ItemId.Antiseptic, "Antiseptic", new Color(0.3f, 0.6f, 1f), new Vector3(0.2f, 0.42f, 0.2f)),
+                Item(ItemId.ScrapMetal, "Scrap Metal", new Color(0.5f, 0.52f, 0.55f), new Vector3(0.5f, 0.2f, 0.4f), processesInto: ItemId.Antenna),
+                Item(ItemId.Gunpowder, "Gunpowder", new Color(0.3f, 0.26f, 0.22f), new Vector3(0.35f, 0.35f, 0.35f), processesInto: ItemId.AmmoBox),
+                Item(ItemId.Antenna, "Antenna", new Color(0.88f, 0.88f, 0.95f), new Vector3(0.12f, 0.75f, 0.12f)),
+                Item(ItemId.AmmoBox, "Ammo Box", new Color(0.42f, 0.47f, 0.2f), new Vector3(0.5f, 0.3f, 0.3f)),
+            };
+            db.Recipes = new[]
+            {
+                Recipe("Radio_Signal", StationType.Radio, "Radio Signal", "sends an evac signal", ItemId.Battery, ItemId.CircuitBoard, ItemId.Antenna),
+                Recipe("Generator_A", StationType.Generator, "Power Up", "turrets for 60s", ItemId.FuelCan, ItemId.SparkPlug),
+                Recipe("Generator_B", StationType.Generator, "Power Up", "turrets for 60s", ItemId.FuelCan, ItemId.Battery),
+                Recipe("MedTent", StationType.MedTent, "Field Medicine", "heal + revive all", ItemId.Bandage, ItemId.Antiseptic),
+                Recipe("Armory_A", StationType.Armory, "Ammo Run", "free upgrade for all", ItemId.AmmoBox, ItemId.ScrapMetal),
+                Recipe("Armory_B", StationType.Armory, "Ammo Run", "free upgrade for all", ItemId.AmmoBox, ItemId.Gunpowder),
+            };
             EditorUtility.SetDirty(db);
             return db;
+        }
+
+        static ItemDefinition Item(ItemId id, string name, Color color, Vector3 size, bool heavy = false, ItemId processesInto = ItemId.None)
+        {
+            var item = Load<ItemDefinition>($"{Folder}/Items/{id}.asset");
+            item.Id = id;
+            item.DisplayName = name;
+            item.Color = color;
+            item.Size = size;
+            item.IsHeavy = heavy;
+            item.ProcessesInto = processesInto;
+            item.ProcessSeconds = 3f;
+            EditorUtility.SetDirty(item);
+            return item;
+        }
+
+        static RecipeDefinition Recipe(string file, StationType station, string orderName, string reward, params ItemId[] items)
+        {
+            var recipe = Load<RecipeDefinition>($"{Folder}/Recipes/{file}.asset");
+            recipe.Station = station;
+            recipe.OrderName = orderName;
+            recipe.RewardText = reward;
+            recipe.Items = items;
+            EditorUtility.SetDirty(recipe);
+            return recipe;
         }
 
         static WeaponDefinition Weapon(WeaponId id, string name, string description, WeaponKind kind, float damage, float perLevel,
