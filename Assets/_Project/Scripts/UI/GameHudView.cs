@@ -68,10 +68,7 @@ namespace DeadFrequency.UI
                     m_Banner.text = "SURVIVE UNTIL EVAC";
                     break;
                 case GameState.GameOver:
-                    m_Countdown.gameObject.SetActive(true);
-                    m_Countdown.text = "TIME UP";
-                    m_Countdown.transform.localScale = Vector3.one;
-                    m_Timer.text = "00:00";
+                    m_Countdown.gameObject.SetActive(false);
                     m_Banner.text = "MATCH OVER";
                     break;
                 default:
@@ -153,7 +150,7 @@ namespace DeadFrequency.UI
             UIFactory.Place(m_Ping.rectTransform, new Vector2(1f, 1f), new Vector2(-28f, -24f), new Vector2(300f, 30f), new Vector2(1f, 1f));
 
             m_DashText = UIFactory.Text(canvas, string.Empty, 24, GameColors.Text, TextAlignmentOptions.BottomLeft, FontStyles.Bold);
-            UIFactory.Place(m_DashText.rectTransform, new Vector2(0f, 0f), new Vector2(32f, 28f), new Vector2(400f, 36f), new Vector2(0f, 0f));
+            UIFactory.Place(m_DashText.rectTransform, new Vector2(0.5f, 0f), new Vector2(300f, 38f), new Vector2(300f, 36f), new Vector2(0f, 0f));
 
             var hint = UIFactory.Text(canvas, "ESC menu  ·  F1 network stats", 16, GameColors.TextDim, TextAlignmentOptions.BottomRight);
             UIFactory.Place(hint.rectTransform, new Vector2(1f, 0f), new Vector2(-28f, 24f), new Vector2(500f, 24f), new Vector2(1f, 0f));
@@ -161,7 +158,7 @@ namespace DeadFrequency.UI
             // Debug overlay.
             var debug = UIFactory.Panel(canvas, "NetDebug", new Color(0f, 0f, 0f, 0.7f));
             m_DebugPanel = debug.gameObject;
-            UIFactory.Place(debug.rectTransform, new Vector2(0f, 1f), new Vector2(24f, -24f), new Vector2(340f, 250f), new Vector2(0f, 1f));
+            UIFactory.Place(debug.rectTransform, new Vector2(1f, 0.5f), new Vector2(-24f, 0f), new Vector2(340f, 250f), new Vector2(1f, 0.5f));
             m_DebugText = UIFactory.Text(debug.transform, string.Empty, 18, GameColors.Text);
             UIFactory.Stretch(m_DebugText.rectTransform, 14f);
             m_DebugPanel.SetActive(NetDebug.OverlayVisible);
