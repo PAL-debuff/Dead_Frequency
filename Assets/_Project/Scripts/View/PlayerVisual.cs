@@ -8,14 +8,16 @@ using UnityEngine;
 namespace DeadFrequency.View
 {
     /// <summary>
-    /// Pure view: colours the placeholder body by player colour, shows the name tag and health bar,
-    /// plays a procedural walk bob and a downed pose. Animation comes from local movement speed and
-    /// replicated state that already exists, so it costs no extra bandwidth.
+    /// Pure view: shows the chosen survivor model, drives its animator (run speed from local movement,
+    /// downed pose from replicated life state), colours the ring, name tag and health bar by player colour.
+    /// Everything comes from state that is already replicated, so it costs no extra bandwidth.
     /// </summary>
     public sealed class PlayerVisual : MonoBehaviour
     {
         static readonly int s_BaseColor = Shader.PropertyToID("_BaseColor");
         static readonly int s_EmissionColor = Shader.PropertyToID("_EmissionColor");
+        static readonly int s_Speed = Animator.StringToHash("Speed");
+        static readonly int s_Down = Animator.StringToHash("Down");
 
         [SerializeField] PlayerIdentity m_Identity;
         [SerializeField] PlayerHealth m_Health;
@@ -25,6 +27,11 @@ namespace DeadFrequency.View
         [SerializeField] TMP_Text m_NameTag;
         [SerializeField] Transform m_HealthFill;
         [SerializeField] Renderer m_HealthFillRenderer;
+        [Tooltip("One model per CharacterId; only the chosen one is active.")]
+        [SerializeField] GameObject[] m_CharacterModels;
+        [SerializeField] Animator[] m_Animators;
+
+        Animator m_Animator;
 
         MaterialPropertyBlock m_Block;
         Vector3 m_LastPosition;
@@ -39,6 +46,7 @@ namespace DeadFrequency.View
             m_LastPosition = transform.position;
             m_Identity.DisplayName.OnValueChanged += HandleNameChanged;
             m_Identity.ColorIndex.OnValueChanged += HandleColorChanged;
+            m_Identity.Character.OnValueChanged += HandleCharacterChanged;
             Apply();
         }
 
@@ -47,7 +55,10 @@ namespace DeadFrequency.View
             if (m_Identity == null) return;
             m_Identity.DisplayName.OnValueChanged -= HandleNameChanged;
             m_Identity.ColorIndex.OnValueChanged -= HandleColorChanged;
+            m_Identity.Character.OnValueChanged -= HandleCharacterChanged;
         }
+
+        void HandleCharacterChanged(CharacterId previous, CharacterId current) => Apply();
 
         void HandleNameChanged(FixedString64Bytes previous, FixedString64Bytes current) => Apply();
         void HandleColorChanged(byte previous, byte current) => Apply();
@@ -57,6 +68,13 @@ namespace DeadFrequency.View
         void Apply()
         {
             Color color = PlayerColor;
+            if (m_CharacterModels != null && m_CharacterModels.Length > 0)
+            {
+                int index = Mathf.Clamp((int)m_Identity.Character.Value, 0, m_CharacterModels.Length - 1);
+                for (int i = 0; i < m_CharacterModels.Length; i++)
+                    if (m_CharacterModels[i] != null) m_CharacterModels[i].SetActive(i == index);
+                m_Animator = m_Animators != null && index < m_Animators.Length ? m_Animators[index] : null;
+            }
             if (m_BodyRenderer != null)
             {
                 m_BodyRenderer.GetPropertyBlock(m_Block);
@@ -98,7 +116,12 @@ namespace DeadFrequency.View
             bool down = m_Health != null && m_Health.Life != PlayerLifeState.Alive;
             m_DownBlend = Mathf.MoveTowards(m_DownBlend, down ? 1f : 0f, dt * 4f);
 
-            if (m_BodyPivot != null)
+            if (m_Animator != null)
+            {
+                m_Animator.SetFloat(s_Speed, down ? 0f : m_Speed);
+                m_Animator.SetBool(s_Down, down);
+            }
+            else if (m_BodyPivot != null)
             {
                 bool moving = m_Speed > 0.3f && !down;
                 m_Phase += dt * (moving ? 12f : 2f);
