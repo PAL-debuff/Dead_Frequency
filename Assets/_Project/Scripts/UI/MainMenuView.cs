@@ -207,6 +207,10 @@ namespace DeadFrequency.UI
             UIFactory.Button(column, "HOST GAME", Host, GameColors.AccentDark);
             UIFactory.Button(column, "JOIN GAME", Join);
             UIFactory.Button(column, "DEDICATED SERVER", Server);
+            var audioRow = UIFactory.Rect("AudioRow", column);
+            UIFactory.Size(audioRow, 64f);
+            UIFactory.Horizontal(audioRow, 14f).childForceExpandWidth = true;
+            GameHudView.AddVolumeButtons(audioRow);
             UIFactory.Button(column, "QUIT", Quit);
 
             m_Status = UIFactory.Text(column, "Host to play on this PC, or Join a host's IP address.", 20, GameColors.TextDim);

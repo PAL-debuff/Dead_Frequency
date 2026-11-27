@@ -19,6 +19,8 @@ namespace DeadFrequency.Controller.Combat
     {
         /// <summary>Server: all living zombies. Weapons query this instead of physics.</summary>
         public static readonly List<ZombieController> Active = new();
+        /// <summary>Every spawned zombie on this peer (clients too), for cosmetic systems such as audio.</summary>
+        public static readonly List<ZombieController> Spawned = new();
 
         [SerializeField] ZombieVisual m_Visual;
 
@@ -52,6 +54,7 @@ namespace DeadFrequency.Controller.Combat
         {
             Definition = GameDatabase.Instance.GetZombie(m_Type.Value);
             if (m_Visual != null) m_Visual.Apply(Definition);
+            Spawned.Add(this);
 
             if (!IsServer) return;
 
@@ -74,6 +77,7 @@ namespace DeadFrequency.Controller.Combat
         public override void OnNetworkDespawn()
         {
             Active.Remove(this);
+            Spawned.Remove(this);
             if (m_Agent.enabled) m_Agent.enabled = false;
         }
 

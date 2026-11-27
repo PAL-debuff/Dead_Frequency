@@ -48,8 +48,40 @@ namespace DeadFrequency.View
             m_Burst = CreateParticles("LevelBurst", new Color(0.4f, 1f, 0.5f), new Color(1f, 0.9f, 0.4f), 3f, 7f, 0.1f, 0.22f, -0.3f);
         }
 
-        void OnEnable() => CombatSystem.BatchReceived += HandleBatch;
-        void OnDisable() => CombatSystem.BatchReceived -= HandleBatch;
+        void OnEnable()
+        {
+            CombatSystem.BatchReceived += HandleBatch;
+            Controller.Interaction.OrderManager.ToastReceived += HandleToast;
+        }
+
+        void OnDisable()
+        {
+            CombatSystem.BatchReceived -= HandleBatch;
+            Controller.Interaction.OrderManager.ToastReceived -= HandleToast;
+        }
+
+        /// <summary>Completed orders celebrate at their station; failed ones flash red.</summary>
+        void HandleToast(ToastType type, byte argument)
+        {
+            if (type != ToastType.OrderComplete && type != ToastType.OrderFailed) return;
+            var station = Controller.Interaction.DeliveryStation.Find((StationType)argument);
+            if (station == null) return;
+            Vector3 p = station.transform.position + Vector3.up * 1.5f;
+            if (type == ToastType.OrderComplete) Emit(m_Burst, p, 70);
+            else Emit(m_Blood, p, 30);
+            if (type == ToastType.OrderComplete) Ring(station.transform.position + Vector3.up * 0.15f, 3.5f, new Color(0.4f, 1f, 0.5f));
+        }
+
+        void Ring(Vector3 center, float radius, Color color)
+        {
+            const int points = 32;
+            var line = GetLine(points + 1, 0.18f, 0.8f, color);
+            for (int i = 0; i <= points; i++)
+            {
+                float a = i / (float)points * Mathf.PI * 2f;
+                line.Renderer.SetPosition(i, center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * radius);
+            }
+        }
 
         void HandleBatch(CombatBatch batch)
         {
@@ -59,6 +91,7 @@ namespace DeadFrequency.View
                 var shot = batch.Shots[i];
                 var weapon = db.GetWeapon(shot.Weapon);
                 if (weapon == null) continue;
+                if (shot.Shooter == 255 && !NetworkManager.Singleton.IsServer) Controller.Interaction.CampTurret.AimFromShot(shot.From, shot.To);
                 switch (weapon.Kind)
                 {
                     case WeaponKind.MeleeArc:

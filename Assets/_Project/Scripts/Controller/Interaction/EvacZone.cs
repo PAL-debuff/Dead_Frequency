@@ -20,6 +20,9 @@ namespace DeadFrequency.Controller.Interaction
 
         public float Radius => m_Radius;
 
+        /// <summary>0..1, how loud the rotor should be for audio (0 while the helicopter is away).</summary>
+        public float HelicopterLoudness { get; private set; }
+
         void Awake() => Instance = this;
 
         void OnDestroy()
@@ -47,6 +50,10 @@ namespace DeadFrequency.Controller.Interaction
             bool landed = flow != null && flow.State == Model.GameState.GameOver && flow.Result == Model.MatchResult.Victory;
             bool show = evac && (remaining < DescentSeconds || landed);
             if (m_Helicopter.gameObject.activeSelf != show) m_Helicopter.gameObject.SetActive(show);
+            // Audible a little before it appears on screen, loudest on the pad, fading after the match.
+            bool approaching = evac && flow.State == Model.GameState.Playing && remaining < DescentSeconds + 6f;
+            float target = approaching ? Mathf.Clamp01(1.2f - remaining / (DescentSeconds + 6f)) : landed ? 0.6f : 0f;
+            HelicopterLoudness = Mathf.MoveTowards(HelicopterLoudness, target, Time.deltaTime * 0.5f);
             if (!show) return;
 
             float t = landed ? 1f : 1f - remaining / DescentSeconds;
