@@ -11,6 +11,9 @@ GameObject:
   - component: {fileID: 1284864929937830245}
   - component: {fileID: 2594014157718001002}
   - component: {fileID: 5399905082495637298}
+  - component: {fileID: 6175568849068337620}
+  - component: {fileID: 3819248742053748174}
+  - component: {fileID: 1657390087649018301}
   m_Layer: 0
   m_Name: GameFlowController
   m_TagString: Untagged
@@ -45,7 +48,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 1077731804
+  GlobalObjectIdHash: 1354224252
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -76,3 +79,47 @@ MonoBehaviour:
   m_PlayerPrefab: {fileID: 8636732104789694881, guid: 3e7c51348b8c1a544b7c0b1317225622, type: 3}
   m_CountdownSeconds: 3
   m_MatchSeconds: 600
+--- !u!114 &6175568849068337620
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5326047202496409539}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a7252142a4901df48bdffe3c9539fb5d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DeadFrequency.Runtime::DeadFrequency.Controller.Combat.CombatSystem
+  ShowTopMostFoldoutHeaderGroup: 1
+  m_XpOrbPrefab: {fileID: 1121319457598507462, guid: 3313c0d04848ba44ea7fdc9fc17e1b80, type: 3}
+--- !u!114 &3819248742053748174
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5326047202496409539}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29359263ae6ddd94aa6b3685a8d79139, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DeadFrequency.Runtime::DeadFrequency.Controller.Combat.WaveDirector
+  ShowTopMostFoldoutHeaderGroup: 1
+  m_ZombiePrefab: {fileID: 4956818006710946924, guid: 6ffcbe73795d55d4b8f1448f51ce8cd0, type: 3}
+  m_MinSpawnDistance: 22
+  m_MaxSpawnDistance: 30
+  m_HardCap: 160
+--- !u!114 &1657390087649018301
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5326047202496409539}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2aadfb5a2fd77464ab2d7a166865915d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DeadFrequency.Runtime::DeadFrequency.Controller.Combat.TeamProgression
+  ShowTopMostFoldoutHeaderGroup: 1

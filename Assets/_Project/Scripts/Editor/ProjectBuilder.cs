@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using DeadFrequency.Controller;
+using DeadFrequency.Controller.Combat;
 using DeadFrequency.Controller.Player;
+using Unity.Netcode.Components;
 using DeadFrequency.Core;
 using DeadFrequency.Network;
 using DeadFrequency.UI;
@@ -38,15 +40,24 @@ namespace DeadFrequency.EditorTools
         public static void BuildAll()
         {
             ConfigureLayers();
+            DatabaseBuilder.Build();
 
             var player = BuildPlayerPrefab();
+            var zombie = BuildZombiePrefab();
+            var orb = BuildXpOrbPrefab();
             var lobby = BuildControllerPrefab<LobbyController>("LobbyController", null);
-            var flow = BuildControllerPrefab<GameFlowController>("GameFlowController", c => Set(c, "m_PlayerPrefab", player));
-            RegisterNetworkPrefabs(player, lobby, flow);
+            var flow = BuildControllerPrefab<GameFlowController>("GameFlowController", c =>
+            {
+                Set(c, "m_PlayerPrefab", player);
+                Set(c.gameObject.AddComponent<CombatSystem>(), "m_XpOrbPrefab", orb);
+                Set(c.gameObject.AddComponent<WaveDirector>(), "m_ZombiePrefab", zombie);
+                c.gameObject.AddComponent<TeamProgression>();
+            });
+            RegisterNetworkPrefabs(player, zombie, orb, lobby, flow);
 
             BuildMainMenuScene(lobby, flow);
             BuildLobbyScene();
-            BuildGameScene();
+            BuildGameScene(zombie, orb);
 
             ConfigureBuildSettings();
             ConfigurePlayerSettings();
@@ -142,6 +153,9 @@ namespace DeadFrequency.EditorTools
             root.AddComponent<NetworkObject>();
             root.AddComponent<PlayerInputReader>();
             var identity = root.AddComponent<PlayerIdentity>();
+            var health = root.AddComponent<PlayerHealth>();
+            root.AddComponent<PlayerStats>();
+            var loadout = root.AddComponent<PlayerLoadout>();
             var movement = root.AddComponent<PlayerMovementController>();
 
             var visual = new GameObject("Visual").transform;
@@ -166,8 +180,34 @@ namespace DeadFrequency.EditorTools
             tag.rectTransform.sizeDelta = new Vector2(8f, 1.5f);
             tagGo.AddComponent<Billboard>();
 
+            // World-space health bar (billboarded): background + fill, unit width.
+            var bar = new GameObject("HealthBar").transform;
+            bar.SetParent(visual, false);
+            bar.localPosition = new Vector3(0f, 2.2f, 0f);
+            bar.localScale = new Vector3(1.3f, 0.13f, 1f);
+            bar.gameObject.AddComponent<Billboard>();
+            Quad("Background", bar, Vector3.zero, Vector3.one, Mat("HealthBarBg", GameColors.Hex(0x111111), 0f, GameColors.Hex(0x080808)));
+            var fill = Quad("Fill", bar, new Vector3(0f, 0f, -0.01f), Vector3.one, Mat("HealthBarFill", Color.white, 0f, Color.white));
+
+            // Orbiting blade drones (shown when the player owns the Drone weapon).
+            var dronesRoot = new GameObject("Drones").transform;
+            dronesRoot.SetParent(visual, false);
+            var drones = new Transform[6];
+            for (int i = 0; i < drones.Length; i++)
+            {
+                drones[i] = Prim(PrimitiveType.Cube, $"Drone {i}", dronesRoot, Vector3.zero, new Vector3(0.45f, 0.1f, 0.45f),
+                    Mat("DroneBlade", GameColors.Hex(0x2AD4FF), 0.6f, GameColors.Hex(0x2AD4FF) * 1.5f), false).transform;
+                drones[i].gameObject.SetActive(false);
+            }
+            var droneView = dronesRoot.gameObject.AddComponent<DroneOrbitView>();
+            Set(droneView, "m_Loadout", loadout);
+            SetArray(droneView, "m_Drones", drones);
+
             var view = visual.gameObject.AddComponent<PlayerVisual>();
             Set(view, "m_Identity", identity);
+            Set(view, "m_Health", health);
+            Set(view, "m_HealthFill", fill.transform);
+            Set(view, "m_HealthFillRenderer", fill.GetComponent<Renderer>());
             Set(view, "m_BodyPivot", body);
             Set(view, "m_BodyRenderer", torso.GetComponent<Renderer>());
             Set(view, "m_RingRenderer", ring.GetComponent<Renderer>());
@@ -176,6 +216,76 @@ namespace DeadFrequency.EditorTools
             Set(identity, "m_CameraTarget", visual);
 
             return SavePrefab(root, "Player").GetComponent<NetworkObject>();
+        }
+
+        static NetworkObject BuildZombiePrefab()
+        {
+            var root = new GameObject("Zombie") { layer = GameConstants.Layers.Zombie };
+            root.AddComponent<NetworkObject>();
+
+            // Compressed transform sync: half-precision floats, X/Z position and yaw only, interpolated.
+            var nt = root.AddComponent<NetworkTransform>();
+            nt.SyncPositionY = false;
+            nt.SyncRotAngleX = false;
+            nt.SyncRotAngleZ = false;
+            nt.SyncScaleX = nt.SyncScaleY = nt.SyncScaleZ = false;
+            nt.UseHalfFloatPrecision = true;
+            nt.Interpolate = true;
+            nt.PositionThreshold = 0.02f;
+            nt.RotAngleThreshold = 2f;
+
+            var agent = root.AddComponent<UnityEngine.AI.NavMeshAgent>();
+            agent.enabled = false;
+            agent.baseOffset = 0f;
+            agent.height = 1.8f;
+            var controller = root.AddComponent<ZombieController>();
+
+            var visual = new GameObject("Visual").transform;
+            visual.SetParent(root.transform, false);
+            var view = visual.gameObject.AddComponent<ZombieVisual>();
+            var body = new GameObject("Body").transform;
+            body.SetParent(visual, false);
+
+            var skin = Mat("ZombieSkin", Color.white, 0.1f, Color.black);
+            var clothes = Mat("ZombieClothes", Color.white, 0.1f, Color.black);
+            var torso = Prim(PrimitiveType.Capsule, "Torso", body, new Vector3(0f, 1.05f, 0f), new Vector3(0.72f, 0.55f, 0.55f), clothes, false);
+            var legL = Prim(PrimitiveType.Cube, "LegL", body, new Vector3(-0.17f, 0.35f, 0f), new Vector3(0.24f, 0.7f, 0.24f), clothes, false);
+            var legR = Prim(PrimitiveType.Cube, "LegR", body, new Vector3(0.17f, 0.35f, 0f), new Vector3(0.24f, 0.7f, 0.24f), clothes, false);
+            var head = Prim(PrimitiveType.Sphere, "Head", body, new Vector3(0f, 1.78f, 0.06f), Vector3.one * 0.48f, skin, false);
+            var eyes = Mat("ZombieEyes", GameColors.Hex(0xFF3010), 0.5f, GameColors.Hex(0xFF3010) * 3f);
+            Prim(PrimitiveType.Cube, "EyeL", body, new Vector3(-0.1f, 1.82f, 0.28f), new Vector3(0.08f, 0.05f, 0.04f), eyes, false);
+            Prim(PrimitiveType.Cube, "EyeR", body, new Vector3(0.1f, 1.82f, 0.28f), new Vector3(0.08f, 0.05f, 0.04f), eyes, false);
+
+            var armL = new GameObject("ArmL").transform;
+            armL.SetParent(body, false);
+            armL.localPosition = new Vector3(-0.42f, 1.4f, 0f);
+            var armLMesh = Prim(PrimitiveType.Cube, "Mesh", armL, new Vector3(0f, -0.35f, 0f), new Vector3(0.17f, 0.7f, 0.17f), skin, false);
+            var armR = new GameObject("ArmR").transform;
+            armR.SetParent(body, false);
+            armR.localPosition = new Vector3(0.42f, 1.4f, 0f);
+            var armRMesh = Prim(PrimitiveType.Cube, "Mesh", armR, new Vector3(0f, -0.35f, 0f), new Vector3(0.17f, 0.7f, 0.17f), skin, false);
+
+            Set(view, "m_Body", body);
+            Set(view, "m_ArmLeft", armL);
+            Set(view, "m_ArmRight", armR);
+            SetArray(view, "m_SkinRenderers", new Object[] { head.GetComponent<Renderer>(), armLMesh.GetComponent<Renderer>(), armRMesh.GetComponent<Renderer>() });
+            SetArray(view, "m_ClothesRenderers", new Object[] { torso.GetComponent<Renderer>(), legL.GetComponent<Renderer>(), legR.GetComponent<Renderer>() });
+            Set(controller, "m_Visual", view);
+
+            return SavePrefab(root, "Zombie").GetComponent<NetworkObject>();
+        }
+
+        static NetworkObject BuildXpOrbPrefab()
+        {
+            var root = new GameObject("XpOrb") { layer = GameConstants.Layers.Item };
+            root.AddComponent<NetworkObject>();
+            var orb = root.AddComponent<XpOrb>();
+            var gem = Prim(PrimitiveType.Cube, "Visual", root.transform, new Vector3(0f, 0.45f, 0f), Vector3.one * 0.3f,
+                Mat("XpGem", Color.white, 0.8f, Color.white), false);
+            gem.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            Set(orb, "m_Visual", gem.transform);
+            Set(orb, "m_Renderer", gem.GetComponent<Renderer>());
+            return SavePrefab(root, "XpOrb").GetComponent<NetworkObject>();
         }
 
         static NetworkObject BuildControllerPrefab<T>(string name, System.Action<T> configure) where T : Component
@@ -252,7 +362,7 @@ namespace DeadFrequency.EditorTools
             cam.backgroundColor = GameColors.Background;
         }
 
-        static void BuildGameScene()
+        static void BuildGameScene(NetworkObject zombiePrefab, NetworkObject orbPrefab)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -283,7 +393,26 @@ namespace DeadFrequency.EditorTools
             camGo.AddComponent<TopDownCamera>();
             camGo.transform.SetPositionAndRotation(new Vector3(0f, 78f, -55f), Quaternion.Euler(55f, 0f, 0f));
 
-            MapBuilder.Build(new GameObject("Environment").transform);
+            var environment = new GameObject("Environment").transform;
+            MapBuilder.Build(environment);
+            BakeNavMesh(environment);
+
+            // Pools are registered on every peer when the scene loads, before anything is spawned.
+            var pool = new GameObject("NetworkObjectPool").AddComponent<NetworkObjectPool>();
+            var poolSo = new SerializedObject(pool);
+            var pools = poolSo.FindProperty("m_Pools");
+            pools.arraySize = 2;
+            pools.GetArrayElementAtIndex(0).FindPropertyRelative("Prefab").objectReferenceValue = zombiePrefab.gameObject;
+            pools.GetArrayElementAtIndex(0).FindPropertyRelative("Prewarm").intValue = 120;
+            pools.GetArrayElementAtIndex(1).FindPropertyRelative("Prefab").objectReferenceValue = orbPrefab.gameObject;
+            pools.GetArrayElementAtIndex(1).FindPropertyRelative("Prewarm").intValue = 100;
+            poolSo.ApplyModifiedPropertiesWithoutUndo();
+
+            var fx = new GameObject("CombatFx").AddComponent<CombatFxView>();
+            var fxMat = Mat("FxAdditive", Color.white);
+            fxMat.shader = Shader.Find("Sprites/Default");
+            Set(fx, "m_LineMaterial", fxMat);
+            Set(fx, "m_ParticleMaterial", fxMat);
 
             var spawns = new GameObject("PlayerSpawnPoints");
             spawns.AddComponent<PlayerSpawnPoints>();
@@ -295,8 +424,54 @@ namespace DeadFrequency.EditorTools
                 p.localPosition = points[i];
             }
 
-            new GameObject("GameHud").AddComponent<GameHudView>();
+            var hud = new GameObject("GameHud");
+            hud.AddComponent<GameHudView>();
+            hud.AddComponent<PlayerHudView>();
+            hud.AddComponent<GameOverView>();
             EditorSceneManager.SaveScene(scene, GameScenePath);
+        }
+
+        static void BakeNavMesh(Transform environment)
+        {
+            var surface = environment.gameObject.AddComponent<Unity.AI.Navigation.NavMeshSurface>();
+            surface.collectObjects = Unity.AI.Navigation.CollectObjects.Children;
+            surface.useGeometry = UnityEngine.AI.NavMeshCollectGeometry.PhysicsColliders;
+            surface.layerMask = (1 << GameConstants.Layers.Ground) | (1 << GameConstants.Layers.Obstacle);
+            surface.BuildNavMesh();
+
+            string path = SceneFolder + "/Game_NavMesh.asset";
+            var existing = AssetDatabase.LoadAssetAtPath<UnityEngine.AI.NavMeshData>(path);
+            if (existing != null)
+            {
+                // Overwrite in place so the asset keeps its GUID.
+                EditorUtility.CopySerialized(surface.navMeshData, existing);
+                surface.navMeshData = existing;
+                EditorUtility.SetDirty(existing);
+            }
+            else AssetDatabase.CreateAsset(surface.navMeshData, path);
+        }
+
+        static GameObject Quad(string name, Transform parent, Vector3 localPosition, Vector3 localScale, Material material)
+        {
+            var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            q.name = name;
+            Object.DestroyImmediate(q.GetComponent<Collider>());
+            q.transform.SetParent(parent, false);
+            q.transform.localPosition = localPosition;
+            q.transform.localScale = localScale;
+            var r = q.GetComponent<Renderer>();
+            r.sharedMaterial = material;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            return q;
+        }
+
+        static void SetArray(Object target, string property, Object[] values)
+        {
+            var so = new SerializedObject(target);
+            var prop = so.FindProperty(property);
+            prop.arraySize = values.Length;
+            for (int i = 0; i < values.Length; i++) prop.GetArrayElementAtIndex(i).objectReferenceValue = values[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         // ------------------------------------------------------------------ helpers
