@@ -25,6 +25,10 @@ namespace DeadFrequency.Controller.Player
 
         public event Action<InteractResult> InteractRejected;
         public event Action InteractConfirmed;
+        /// <summary>Owner only: an interaction was sent. Argument is the predicted pickup (None for deliveries/other).</summary>
+        public event Action<ItemId> InteractSent;
+        /// <summary>Owner only: the player asked to drop what they carry.</summary>
+        public event Action DropSent;
 
         readonly NetworkVariable<ItemId> m_Held = new();
 
@@ -115,7 +119,10 @@ namespace DeadFrequency.Controller.Player
                 RequestInteract(Focus);
 
             if (canAct && m_Input.Drop.WasPressedThisFrame() && DisplayHeld != ItemId.None && m_PendingSequence < 0)
+            {
                 DropRpc();
+                DropSent?.Invoke();
+            }
 
             // Hold F: tell the server only when the target changes, not every frame.
             var wanted = canAct && Focus != null && FocusHoldPrompt != null && m_Input.Use.IsPressed() ? Focus : null;
@@ -174,6 +181,7 @@ namespace DeadFrequency.Controller.Player
                 target.SetLocallyHidden(true);
             }
             InteractRpc(new NetworkObjectReference(target.NetworkObject), seq);
+            InteractSent?.Invoke(predicted);
         }
 
         void RollBack(InteractResult reason)

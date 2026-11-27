@@ -143,6 +143,7 @@ namespace DeadFrequency.UI
             colors.disabledColor = new Color(0.45f, 0.45f, 0.45f, 0.6f);
             colors.colorMultiplier = 1.2f;
             button.colors = colors;
+            button.onClick.AddListener(() => View.Audio.AudioService.Play(View.Audio.Sfx.Click, 0.8f, 0f));
             if (onClick != null) button.onClick.AddListener(() => onClick());
 
             var text = Text(image.transform, label, fontSize, GameColors.Text, TextAlignmentOptions.Center, FontStyles.Bold);
