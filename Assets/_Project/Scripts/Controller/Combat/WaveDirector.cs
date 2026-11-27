@@ -23,9 +23,36 @@ namespace DeadFrequency.Controller.Combat
         float m_SpawnBudget;
         float m_NextPackTime;
 
+        public static WaveDirector Instance { get; private set; }
+
         public override void OnNetworkSpawn()
         {
-            if (!IsServer) enabled = false;
+            if (!IsServer)
+            {
+                enabled = false;
+                return;
+            }
+            Instance = this;
+        }
+
+        public override void OnNetworkDespawn()
+        {
+            if (Instance == this) Instance = null;
+        }
+
+        /// <summary>Server: a burst of zombies converging on a point (e.g. a failed order made noise).</summary>
+        public void ServerSpawnHorde(Vector3 target, int count)
+        {
+            var flow = GameFlowController.Instance;
+            if (flow == null || NetworkObjectPool.Instance == null) return;
+            int players = Mathf.Max(1, PlayerHealth.All.Count);
+            for (int i = 0; i < count && ZombieController.Active.Count < m_HardCap; i++)
+            {
+                float angle = Random.Range(0f, Mathf.PI * 2f);
+                var candidate = target + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * Random.Range(14f, 20f);
+                if (NavMesh.SamplePosition(candidate, out var hit, 4f, NavMesh.AllAreas))
+                    Spawn(i % 3 == 0 ? ZombieType.Runner : ZombieType.Walker, hit.position, flow.Progress01, players);
+            }
         }
 
         void Update()

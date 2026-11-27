@@ -29,17 +29,36 @@ namespace DeadFrequency.Controller
         readonly NetworkVariable<float> m_MatchLength = new(600f);
         readonly NetworkVariable<MatchResult> m_Result = new();
         readonly NetworkVariable<float> m_SurvivedSeconds = new();
+        readonly NetworkVariable<bool> m_EvacCalled = new();
+        readonly NetworkVariable<MatchEndReason> m_EndReason = new();
+
+        /// <summary>Seconds from the third radio signal until the helicopter lands.</summary>
+        public const float EvacSeconds = 60f;
 
         public GameState State => m_State.Value;
         public MatchResult Result => m_Result.Value;
+        public MatchEndReason EndReason => m_EndReason.Value;
+        public bool EvacCalled => m_EvacCalled.Value;
         public float MatchSeconds => m_MatchLength.Value;
         public float SurvivedSeconds => m_SurvivedSeconds.Value;
 
         public float SecondsRemaining =>
             IsSpawned ? Mathf.Max(0f, (float)(m_StateEndsAt.Value - NetworkManager.ServerTime.Time)) : 0f;
 
-        /// <summary>0 at the start of play, 1 when the timer runs out. Drives difficulty.</summary>
-        public float Progress01 => m_State.Value == GameState.Playing ? 1f - SecondsRemaining / MatchSeconds : 0f;
+        /// <summary>
+        /// Server: difficulty 0..1 from elapsed play time over the full match length, plus a bump during
+        /// the evac. Based on elapsed time (not the remaining time), so calling the evac early, which
+        /// shortens the timer, doesn't jump straight to end-game difficulty.
+        /// </summary>
+        public float Progress01
+        {
+            get
+            {
+                if (m_State.Value != GameState.Playing || !IsServer) return 0f;
+                float elapsed = (float)(NetworkManager.ServerTime.Time - m_PlayStartedAt);
+                return Mathf.Clamp01(elapsed / MatchSeconds + (m_EvacCalled.Value ? 0.2f : 0f));
+            }
+        }
 
         public override void OnNetworkSpawn()
         {
@@ -84,10 +103,17 @@ namespace DeadFrequency.Controller
                     if (PlayerHealth.All.Count == 0)
                     {
                         // Everyone disconnected: nothing to play for.
-                        if (ConnectionManager.Instance.Sessions.ConnectedCount == 0) EndMatch(MatchResult.Defeat);
+                        if (ConnectionManager.Instance.Sessions.ConnectedCount == 0) EndMatch(MatchResult.Defeat, MatchEndReason.Abandoned);
                     }
-                    else if (AllSurvivorsDown()) EndMatch(MatchResult.Defeat);
-                    else if (now >= m_StateEndsAt.Value) EndMatch(MatchResult.Victory); // evac objective added later
+                    else if (AllSurvivorsDown()) EndMatch(MatchResult.Defeat, MatchEndReason.AllDown);
+                    else if (now >= m_StateEndsAt.Value)
+                    {
+                        // Time's up. Without three signals nobody is coming; with them, you must be on the pad.
+                        if (!m_EvacCalled.Value) EndMatch(MatchResult.Defeat, MatchEndReason.NoSignal);
+                        else if (Interaction.EvacZone.Instance != null && Interaction.EvacZone.Instance.AnySurvivorInside())
+                            EndMatch(MatchResult.Victory, MatchEndReason.Evacuated);
+                        else EndMatch(MatchResult.Defeat, MatchEndReason.MissedEvac);
+                    }
                     break;
 
                 case GameState.GameOver when !IsHost && now >= m_StateEndsAt.Value:
@@ -103,9 +129,21 @@ namespace DeadFrequency.Controller
             return true;
         }
 
-        void EndMatch(MatchResult result)
+        /// <summary>Server: the third radio signal was sent. The helicopter arrives in <see cref="EvacSeconds"/>.</summary>
+        public void ServerCallEvac()
         {
-            m_SurvivedSeconds.Value = MatchSeconds - SecondsRemaining;
+            if (m_EvacCalled.Value || m_State.Value != GameState.Playing) return;
+            m_EvacCalled.Value = true;
+            double landing = NetworkManager.ServerTime.Time + EvacSeconds;
+            if (landing < m_StateEndsAt.Value) m_StateEndsAt.Value = landing;
+        }
+
+        double m_PlayStartedAt;
+
+        void EndMatch(MatchResult result, MatchEndReason reason)
+        {
+            m_SurvivedSeconds.Value = (float)(NetworkManager.ServerTime.Time - m_PlayStartedAt);
+            m_EndReason.Value = reason;
             m_Result.Value = result;
             SetState(GameState.GameOver, DedicatedReturnToLobbyDelay);
             Debug.Log($"[Server] Match over: {result} after {m_SurvivedSeconds.Value:0}s");
@@ -113,6 +151,7 @@ namespace DeadFrequency.Controller
 
         void SetState(GameState state, float duration)
         {
+            if (state == GameState.Playing) m_PlayStartedAt = NetworkManager.ServerTime.Time;
             m_StateEndsAt.Value = NetworkManager.ServerTime.Time + duration;
             m_State.Value = state;
         }

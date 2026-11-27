@@ -8,6 +8,54 @@ namespace DeadFrequency.Model
 
     public enum MatchResult : byte { None = 0, Victory = 1, Defeat = 2 }
 
+    public enum MatchEndReason : byte { None = 0, Evacuated = 1, AllDown = 2, NoSignal = 3, MissedEvac = 4, Abandoned = 5 }
+
+    /// <summary>One active order (a delivery station waiting for a recipe), replicated in a NetworkList.</summary>
+    public struct OrderState : INetworkSerializable, IEquatable<OrderState>
+    {
+        public StationType Station;
+        public byte Recipe;
+        public byte FilledMask;
+        /// <summary>Server time the order fails at, or 0 for no time limit (the radio).</summary>
+        public double ExpiresAt;
+
+        public void NetworkSerialize<T>(BufferSerializer<T> s) where T : IReaderWriter
+        {
+            s.SerializeValue(ref Station);
+            s.SerializeValue(ref Recipe);
+            s.SerializeValue(ref FilledMask);
+            s.SerializeValue(ref ExpiresAt);
+        }
+
+        public bool Equals(OrderState o) =>
+            Station == o.Station && Recipe == o.Recipe && FilledMask == o.FilledMask && ExpiresAt.Equals(o.ExpiresAt);
+
+        public override int GetHashCode() => HashCode.Combine((byte)Station, Recipe, FilledMask, ExpiresAt);
+    }
+
+    /// <summary>Short HUD messages broadcast by the server. An enum + argument instead of strings saves bandwidth.</summary>
+    public enum ToastType : byte
+    {
+        OrderComplete = 0,
+        OrderFailed = 1,
+        NewOrder = 2,
+        SignalSent = 3,
+        EvacCalled = 4,
+        PlayerRevived = 5,
+        PlayerDowned = 6,
+    }
+
+    /// <summary>Why the server refused an interaction, so the client can undo its prediction and explain.</summary>
+    public enum InteractResult : byte
+    {
+        Ok = 0,
+        TooFar = 1,
+        Unavailable = 2,
+        HandsFull = 3,
+        WrongItem = 4,
+        NotNeeded = 5,
+    }
+
     public struct WeaponSlot : INetworkSerializable, IEquatable<WeaponSlot>
     {
         public WeaponId Id;

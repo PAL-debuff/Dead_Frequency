@@ -12,6 +12,8 @@ namespace DeadFrequency.Model
         public WeaponDefinition[] Weapons;
         public PassiveDefinition[] Passives;
         public ZombieDefinition[] Zombies;
+        public ItemDefinition[] Items;
+        public RecipeDefinition[] Recipes;
 
         static GameDatabase s_Instance;
 
@@ -44,6 +46,18 @@ namespace DeadFrequency.Model
                 if (z.Type == type) return z;
             return Zombies[0];
         }
+
+        public ItemDefinition GetItem(ItemId id)
+        {
+            foreach (var i in Items)
+                if (i.Id == id) return i;
+            return null;
+        }
+
+        public RecipeDefinition GetRecipe(int index) =>
+            index >= 0 && index < Recipes.Length ? Recipes[index] : null;
+
+        public string ItemName(ItemId id) => id == ItemId.None ? "nothing" : GetItem(id)?.DisplayName ?? id.ToString();
 
         public static WeaponId StartingWeapon(CharacterId character) => character switch
         {

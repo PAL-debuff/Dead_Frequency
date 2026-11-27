@@ -130,9 +130,7 @@ namespace DeadFrequency.EditorTools
             Deco(pad, "H_Right", new Vector3(1.1f, 0.07f, 0f), new Vector3(0.5f, 0.02f, 3f), LaneWhite);
             Deco(pad, "H_Mid", new Vector3(0f, 0.07f, 0f), new Vector3(2.2f, 0.02f, 0.5f), LaneWhite);
 
-            // Supply crates and floodlights inside the camp.
-            Block(g, "Crates", new Vector3(-6f, 0.6f, 6f), new Vector3(1.6f, 1.2f, 1.2f), Sandbag, 20f);
-            Block(g, "Crates", new Vector3(7f, 0.6f, -6f), new Vector3(1.2f, 1.2f, 1.2f), Sandbag, -10f);
+            // Floodlights inside the camp (stations are placed by ObjectiveBuilder).
             StreetLight(g, new Vector3(-9f, 0f, 9f));
             StreetLight(g, new Vector3(9f, 0f, -9f));
         }

@@ -12,6 +12,12 @@ namespace DeadFrequency.Network
 
         /// <summary>Dev flag (-bot): the local player walks in circles and dashes, for automated network tests.</summary>
         public static bool BotInput = Core.CommandLineArgs.Has("-bot");
+
+        /// <summary>Dev flag: when set, bots walk to this point instead of circling.</summary>
+        public static UnityEngine.Vector3? BotTarget;
+
+        /// <summary>Dev flag (-godmode, server only): players take no damage. For automated objective tests.</summary>
+        public static bool GodMode = Core.CommandLineArgs.Has("-godmode");
         public static bool OverlayVisible;
         public static int Corrections;
         public static float LastCorrectionDistance;

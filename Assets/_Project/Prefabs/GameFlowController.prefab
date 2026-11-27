@@ -14,6 +14,8 @@ GameObject:
   - component: {fileID: 6175568849068337620}
   - component: {fileID: 3819248742053748174}
   - component: {fileID: 1657390087649018301}
+  - component: {fileID: 131865812639652813}
+  - component: {fileID: 5858521494209237674}
   m_Layer: 0
   m_Name: GameFlowController
   m_TagString: Untagged
@@ -48,7 +50,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 1354224252
+  GlobalObjectIdHash: 3632769890
   InScenePlacedSourceGlobalObjectIdHash: 0
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -122,4 +124,30 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2aadfb5a2fd77464ab2d7a166865915d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: DeadFrequency.Runtime::DeadFrequency.Controller.Combat.TeamProgression
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &131865812639652813
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5326047202496409539}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 984295bd9b0950848a542f7ff10a857d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DeadFrequency.Runtime::DeadFrequency.Controller.Interaction.OrderManager
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &5858521494209237674
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5326047202496409539}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 646075ecb2de742408265d9137f3bdfc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: DeadFrequency.Runtime::DeadFrequency.Controller.Interaction.CampDefense
   ShowTopMostFoldoutHeaderGroup: 1

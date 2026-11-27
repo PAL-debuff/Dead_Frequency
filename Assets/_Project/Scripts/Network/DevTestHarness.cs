@@ -47,6 +47,75 @@ namespace DeadFrequency.Network
             };
         }
 
+        float m_NextObjectiveStep;
+        bool m_RejectTestDone;
+        bool m_WrongItemTested;
+
+        /// <summary>
+        /// -testobjectives (host): completes orders through the real server delivery path (including a
+        /// wrong-item rejection). All bots: walk to the helipad once evac is called. Client bot: requests
+        /// a far-away pickup to exercise the server's range check and the prediction rollback.
+        /// </summary>
+        void RunObjectiveTests(NetworkManager net)
+        {
+            var flow = GameFlowController.Instance;
+            var me = PlayerIdentity.Local;
+            if (flow == null || flow.State != Model.GameState.Playing || me == null) return;
+            float t = Time.realtimeSinceStartup - m_GameSceneTime;
+
+            if (flow.EvacCalled && Controller.Interaction.EvacZone.Instance != null)
+                NetDebug.BotTarget = Controller.Interaction.EvacZone.Instance.transform.position;
+
+            var interactor = me.GetComponent<PlayerInteractor>();
+            if (!net.IsServer && !m_RejectTestDone && t > 15f)
+            {
+                Controller.Interaction.WorldItem far = null;
+                float best = 0f;
+                foreach (var it in Controller.Interaction.Interactable.All)
+                {
+                    if (it is not Controller.Interaction.WorldItem w) continue;
+                    float d = Controller.Interaction.Interactable.FlatDistance(w.transform.position, me.transform.position);
+                    if (d > best) { best = d; far = w; }
+                }
+                if (far != null)
+                {
+                    m_RejectTestDone = true;
+                    interactor.InteractRejected += r =>
+                        Debug.Log($"[Test:{m_Tag}] Server rejected interaction: {r}. Prediction rolled back, hands now: {interactor.DisplayHeld}");
+                    interactor.DevRequestInteract(far);
+                    Debug.Log($"[Test:{m_Tag}] Requested pickup of {far.Item} {best:0}m away; predicted hands immediately: {interactor.DisplayHeld}");
+                }
+            }
+
+            if (!net.IsHost || !CommandLineArgs.Has("-testobjectives") || t < 10f || Time.realtimeSinceStartup < m_NextObjectiveStep) return;
+            m_NextObjectiveStep = Time.realtimeSinceStartup + 4f;
+            var orders = Controller.Interaction.OrderManager.Instance;
+            if (orders == null || orders.Orders.Count == 0) return;
+
+            // Radio first, otherwise the first side order.
+            var pending = new System.Collections.Generic.List<Model.OrderState>();
+            foreach (var o in orders.Orders) pending.Add(o);
+            var order = pending.Find(o => o.Station == Model.StationType.Radio);
+            if (order.Station != Model.StationType.Radio || !pending.Exists(o => o.Station == Model.StationType.Radio)) order = pending[0];
+
+            if (!m_WrongItemTested)
+            {
+                m_WrongItemTested = true;
+                interactor.ServerSetHeld(Model.ItemId.FuelCan);
+                Debug.Log($"[Test:{m_Tag}] Deliver Fuel Can to {order.Station}: {orders.ServerDeliver(order.Station, interactor)} (expected WrongItem unless needed)");
+                interactor.ServerSetHeld(Model.ItemId.None);
+            }
+
+            var recipe = Model.GameDatabase.Instance.GetRecipe(order.Recipe);
+            foreach (var item in recipe.Items)
+            {
+                interactor.ServerSetHeld(item);
+                var result = orders.ServerDeliver(order.Station, interactor);
+                Debug.Log($"[Test:{m_Tag}] Deliver {item} to {order.Station}: {result}");
+            }
+            Debug.Log($"[Test:{m_Tag}] Signals={orders.Signals} evac={flow.EvacCalled} orders={orders.Orders.Count} turrets={orders.TurretsActive}");
+        }
+
         void Update()
         {
             if (m_QuitAt > 0f && Time.realtimeSinceStartup > m_QuitAt)
@@ -76,6 +145,8 @@ namespace DeadFrequency.Network
                 m_NextPick = Time.realtimeSinceStartup + 1.2f;
                 loadout.ChooseUpgradeRpc(loadout.ClientOffers.Serial, (byte)Random.Range(0, loadout.ClientOffers.Count));
             }
+
+            if (m_GameSceneTime > 0f) RunObjectiveTests(net);
 
             if (m_GameSceneTime > 0f)
             {

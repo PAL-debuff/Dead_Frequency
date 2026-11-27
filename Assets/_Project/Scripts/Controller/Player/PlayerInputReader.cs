@@ -90,9 +90,18 @@ namespace DeadFrequency.Controller.Player
             Vector2 move = enabled ? m_Move.ReadValue<Vector2>() : Vector2.zero;
             if (Network.NetDebug.BotInput && enabled)
             {
-                float t = tick * 0.04f;
-                move = new Vector2(Mathf.Cos(t), Mathf.Sin(t));
-                if (tick % 150 == 0) m_DashQueued = true;
+                if (Network.NetDebug.BotTarget is Vector3 target)
+                {
+                    Vector3 d = target - playerPosition;
+                    d.y = 0f;
+                    move = d.magnitude > 0.8f ? new Vector2(d.x, d.z).normalized : Vector2.zero;
+                }
+                else
+                {
+                    float t = tick * 0.04f;
+                    move = new Vector2(Mathf.Cos(t), Mathf.Sin(t));
+                    if (tick % 150 == 0) m_DashQueued = true;
+                }
             }
             float aim = enabled ? ComputeAim(playerPosition, move) : m_LastAim;
             var frame = PlayerInputFrame.Create(tick, move, aim, m_DashQueued);

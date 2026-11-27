@@ -45,7 +45,17 @@ namespace DeadFrequency.UI
             m_Title.color = victory ? GameColors.Success : GameColors.Danger;
             int seconds = Mathf.RoundToInt(flow.SurvivedSeconds);
             int level = TeamProgression.Instance != null ? TeamProgression.Instance.Level : 1;
-            m_Subtitle.text = $"Survived {seconds / 60:00}:{seconds % 60:00}   ·   Team level {level}";
+            string reason = flow.EndReason switch
+            {
+                MatchEndReason.Evacuated => "The helicopter got you out.",
+                MatchEndReason.AllDown => "Every survivor went down.",
+                MatchEndReason.NoSignal => "The radio never reached anyone. Nobody came.",
+                MatchEndReason.MissedEvac => "Nobody made it to the helipad in time.",
+                MatchEndReason.Abandoned => "Everyone left the match.",
+                _ => string.Empty,
+            };
+            int signals = Controller.Interaction.OrderManager.Instance != null ? Controller.Interaction.OrderManager.Instance.Signals : 0;
+            m_Subtitle.text = $"{reason}\nSurvived {seconds / 60:00}:{seconds % 60:00}   ·   Team level {level}   ·   Signals {signals}/3";
 
             var sb = new System.Text.StringBuilder();
             sb.Append("<color=#9A968F><b>SURVIVOR</b><pos=46%><b>KILLS</b><pos=66%><b>DAMAGE</b><pos=86%><b>STATUS</b></color>\n");
@@ -77,10 +87,10 @@ namespace DeadFrequency.UI
             m_Title = UIFactory.Text(card, string.Empty, 96, GameColors.Success, TextAlignmentOptions.Center, FontStyles.Bold);
             UIFactory.Size(m_Title, 110f);
             m_Subtitle = UIFactory.Text(card, string.Empty, 26, GameColors.TextDim, TextAlignmentOptions.Center);
-            UIFactory.Size(m_Subtitle, 40f);
+            UIFactory.Size(m_Subtitle, 76f);
             m_Table = UIFactory.Text(card, string.Empty, 26, GameColors.Text);
             m_Table.richText = true;
-            UIFactory.Size(m_Table, 230f);
+            UIFactory.Size(m_Table, 200f);
             m_Footer = UIFactory.Text(card, string.Empty, 22, GameColors.TextDim, TextAlignmentOptions.Center);
             UIFactory.Size(m_Footer, 32f);
 

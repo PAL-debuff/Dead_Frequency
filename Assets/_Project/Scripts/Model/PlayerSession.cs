@@ -28,6 +28,7 @@ namespace DeadFrequency.Model
         public readonly List<WeaponSlot> Weapons = new();
         public readonly List<PassiveSlot> Passives = new();
         public int PendingUpgrades;
+        public ItemId HeldItem;
         public int Kills;
         public int DamageDealt;
 
@@ -41,6 +42,7 @@ namespace DeadFrequency.Model
             Weapons.Clear();
             Passives.Clear();
             PendingUpgrades = 0;
+            HeldItem = ItemId.None;
             Kills = 0;
             DamageDealt = 0;
         }
