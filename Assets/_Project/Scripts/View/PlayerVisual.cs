@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DeadFrequency.Controller.Player;
 using DeadFrequency.Core;
 using DeadFrequency.Model;
@@ -30,8 +31,13 @@ namespace DeadFrequency.View
         [Tooltip("One model per CharacterId; only the chosen one is active.")]
         [SerializeField] GameObject[] m_CharacterModels;
         [SerializeField] Animator[] m_Animators;
+        [Tooltip("The weapon mesh each survivor holds, used as the muzzle for shot tracers.")]
+        [SerializeField] Renderer[] m_Weapons;
+
+        static readonly List<PlayerVisual> s_All = new();
 
         Animator m_Animator;
+        Renderer m_Weapon;
 
         MaterialPropertyBlock m_Block;
         Vector3 m_LastPosition;
@@ -48,6 +54,30 @@ namespace DeadFrequency.View
             m_Identity.ColorIndex.OnValueChanged += HandleColorChanged;
             m_Identity.Character.OnValueChanged += HandleCharacterChanged;
             Apply();
+        }
+
+        void OnEnable() => s_All.Add(this);
+        void OnDisable() => s_All.Remove(this);
+
+        /// <summary>
+        /// Where a shot from this player's colour should visually start: the tip of the held weapon.
+        /// Only used when the server's origin is at the shooter's body (not for chain-lightning hops).
+        /// </summary>
+        public static bool TryGetMuzzle(byte colorIndex, Vector3 serverOrigin, out Vector3 muzzle)
+        {
+            muzzle = serverOrigin;
+            foreach (var v in s_All)
+            {
+                if (v.m_Identity == null || !v.m_Identity.IsSpawned || v.m_Identity.ColorIndex.Value != colorIndex) continue;
+                Vector3 body = v.transform.position;
+                if (new Vector2(body.x - serverOrigin.x, body.z - serverOrigin.z).sqrMagnitude > 2.5f * 2.5f) return false;
+                if (v.m_Weapon == null || !v.m_Weapon.gameObject.activeInHierarchy) return false;
+                var b = v.m_Weapon.bounds;
+                Vector3 forward = v.transform.forward;
+                muzzle = b.center + forward * Mathf.Max(b.extents.x, b.extents.z) * 0.9f;
+                return true;
+            }
+            return false;
         }
 
         void OnDestroy()
@@ -74,6 +104,7 @@ namespace DeadFrequency.View
                 for (int i = 0; i < m_CharacterModels.Length; i++)
                     if (m_CharacterModels[i] != null) m_CharacterModels[i].SetActive(i == index);
                 m_Animator = m_Animators != null && index < m_Animators.Length ? m_Animators[index] : null;
+                m_Weapon = m_Weapons != null && index < m_Weapons.Length ? m_Weapons[index] : null;
             }
             if (m_BodyRenderer != null)
             {
