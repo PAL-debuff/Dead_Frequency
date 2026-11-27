@@ -1,0 +1,29 @@
+using Unity.Netcode;
+
+namespace DeadFrequency.Network
+{
+    /// <summary>
+    /// Runtime switches and counters for the network debug overlay (F1). Turning prediction off (F2)
+    /// shows the input delay you get without it, which makes a good live demo.
+    /// </summary>
+    public static class NetDebug
+    {
+        public static bool PredictionEnabled = true;
+
+        /// <summary>Dev flag (-bot): the local player walks in circles and dashes, for automated network tests.</summary>
+        public static bool BotInput = Core.CommandLineArgs.Has("-bot");
+        public static bool OverlayVisible;
+        public static int Corrections;
+        public static float LastCorrectionDistance;
+
+        public static ulong RttMs
+        {
+            get
+            {
+                var net = NetworkManager.Singleton;
+                if (net == null || !net.IsClient || net.IsServer) return 0;
+                return net.NetworkConfig.NetworkTransport.GetCurrentRtt(NetworkManager.ServerClientId);
+            }
+        }
+    }
+}
