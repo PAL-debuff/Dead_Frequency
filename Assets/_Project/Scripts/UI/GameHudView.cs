@@ -27,6 +27,7 @@ namespace DeadFrequency.UI
         TextMeshProUGUI m_DebugText;
         GameObject m_DebugPanel;
         GameObject m_PauseMenu;
+        SettingsPanel m_Settings;
         GameObject m_ServerPanel;
         TextMeshProUGUI m_ServerText;
         readonly StringBuilder m_Builder = new();
@@ -148,7 +149,9 @@ namespace DeadFrequency.UI
         {
             var kb = Keyboard.current;
             if (kb == null) return;
-            if (kb.escapeKey.wasPressedThisFrame) m_PauseMenu.SetActive(!m_PauseMenu.activeSelf);
+            // Esc: closes Settings first (handled by the panel), otherwise toggles the menu.
+            if (kb.escapeKey.wasPressedThisFrame && !m_Settings.IsOpen && SettingsPanel.ClosedFrame != Time.frameCount)
+                m_PauseMenu.SetActive(!m_PauseMenu.activeSelf);
             if (kb.f1Key.wasPressedThisFrame)
             {
                 NetDebug.OverlayVisible = !NetDebug.OverlayVisible;
@@ -179,28 +182,6 @@ namespace DeadFrequency.UI
         }
 
         static void Leave() => ConnectionManager.Instance.LeaveToMainMenu();
-
-        /// <summary>Two buttons cycling SFX / music volume (HIGH, LOW, OFF); saved between sessions.</summary>
-        public static void AddVolumeButtons(Transform parent)
-        {
-            Button sfx = null, music = null;
-            void Refresh()
-            {
-                UIFactory.SetButtonLabel(sfx, $"SOUND: {AudioService.Describe(AudioService.SfxVolume)}");
-                UIFactory.SetButtonLabel(music, $"MUSIC: {AudioService.Describe(AudioService.MusicVolume)}");
-            }
-            sfx = UIFactory.Button(parent, "SOUND", () =>
-            {
-                AudioService.SetVolumes(AudioService.Cycle(AudioService.SfxVolume), AudioService.MusicVolume);
-                Refresh();
-            });
-            music = UIFactory.Button(parent, "MUSIC", () =>
-            {
-                AudioService.SetVolumes(AudioService.SfxVolume, AudioService.Cycle(AudioService.MusicVolume));
-                Refresh();
-            });
-            Refresh();
-        }
 
         // ------------------------------------------------------------------ layout
 
@@ -253,16 +234,24 @@ namespace DeadFrequency.UI
             m_ServerPanel.SetActive(false);
 
             // Pause menu (doesn't pause the game; the match keeps running for everyone).
-            var card = UIFactory.Modal(canvas, "PauseMenu", new Vector2(560f, 500f), out m_PauseMenu);
-            UIFactory.Vertical(card, 18f, new RectOffset(40, 40, 40, 40), TextAnchor.MiddleCenter);
-            var title = UIFactory.Text(card, "MENU", 40, GameColors.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIFactory.Size(title, 50f);
-            var note = UIFactory.Text(card, "The match keeps running while this is open.", 20, GameColors.TextDim, TextAlignmentOptions.Center);
-            UIFactory.Size(note, 30f);
-            UIFactory.Button(card, "RESUME", () => m_PauseMenu.SetActive(false));
-            AddVolumeButtons(card);
+            var card = UIFactory.Modal(canvas, "PauseMenu", new Vector2(560f, 470f), out m_PauseMenu);
+            UIFactory.Vertical(card, 16f, new RectOffset(48, 48, 50, 40), TextAnchor.MiddleCenter);
+            var title = UIFactory.Text(card, "PAUSED", 44, GameColors.Text, TextAlignmentOptions.Center, FontStyles.Bold);
+            title.characterSpacing = 10f;
+            UIFactory.Size(title, 56f);
+            var note = UIFactory.Text(card, "The match keeps running while this is open.", 19, GameColors.TextDim, TextAlignmentOptions.Center);
+            UIFactory.Size(note, 34f);
+            UIFactory.Button(card, "RESUME", () => m_PauseMenu.SetActive(false), GameColors.AccentDark);
+            UIFactory.Button(card, "SETTINGS", () =>
+            {
+                m_PauseMenu.SetActive(false);
+                m_Settings.Open();
+            });
             UIFactory.Button(card, "LEAVE MATCH", Leave, GameColors.Danger);
             m_PauseMenu.SetActive(false);
+
+            // Settings returns to the pause menu when closed.
+            m_Settings = SettingsPanel.Create(canvas, () => m_PauseMenu.SetActive(true));
         }
     }
 }

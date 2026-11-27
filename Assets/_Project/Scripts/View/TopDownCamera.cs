@@ -43,7 +43,10 @@ namespace DeadFrequency.View
             m_Focus = m_Target.position;
         }
 
-        public void Shake(float amount) => m_Shake = Mathf.Min(m_Shake + amount, 1.5f);
+        public void Shake(float amount)
+        {
+            if (Core.GameSettings.ScreenShake) m_Shake = Mathf.Min(m_Shake + amount, 1.5f);
+        }
 
         void LateUpdate()
         {
