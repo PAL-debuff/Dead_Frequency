@@ -35,6 +35,13 @@ namespace DeadFrequency.Controller.Player
             s.Yaw = input.AimDegrees;
             s.DashCooldown = Mathf.Max(0f, s.DashCooldown - dt);
 
+            if (speedMultiplier <= 0f)
+            {
+                // Downed / dead: no movement, no dash.
+                s.DashTime = 0f;
+                return s;
+            }
+
             if (input.Dash && s.DashCooldown <= 0f && s.DashTime <= 0f)
             {
                 s.DashTime = settings.DashDuration;

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace DeadFrequency.Model
@@ -17,14 +18,31 @@ namespace DeadFrequency.Model
         public bool IsConnected;
         public float DisconnectedAt;
 
-        // Match progress, restored on reconnect. More fields (level, weapons, HP) are added with gameplay.
+        // ---- Match progress, saved when the player object despawns and restored on reconnect.
         public bool HasSpawnedInMatch;
+        public bool HasSavedState;
         public Vector3 LastPosition;
+        public int Health;
+        public int MaxHealth;
+        public PlayerLifeState LifeState;
+        public readonly List<WeaponSlot> Weapons = new();
+        public readonly List<PassiveSlot> Passives = new();
+        public int PendingUpgrades;
+        public int Kills;
+        public int DamageDealt;
 
         public void ResetMatchProgress()
         {
             HasSpawnedInMatch = false;
+            HasSavedState = false;
             LastPosition = Vector3.zero;
+            Health = MaxHealth = 0;
+            LifeState = PlayerLifeState.Alive;
+            Weapons.Clear();
+            Passives.Clear();
+            PendingUpgrades = 0;
+            Kills = 0;
+            DamageDealt = 0;
         }
     }
 }

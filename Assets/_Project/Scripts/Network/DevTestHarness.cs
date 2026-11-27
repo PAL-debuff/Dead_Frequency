@@ -19,6 +19,7 @@ namespace DeadFrequency.Network
     public sealed class DevTestHarness : MonoBehaviour
     {
         float m_NextLog;
+        float m_NextPick;
         float m_GameSceneTime = -1f;
         int m_ShotIndex;
         float m_QuitAt = -1f;
@@ -68,10 +69,18 @@ namespace DeadFrequency.Network
                 lobby.enabled = false;
             }
 
+            // Bots pick a random upgrade a moment after cards appear.
+            if (PlayerIdentity.Local != null && PlayerIdentity.Local.TryGetComponent(out PlayerLoadout loadout) &&
+                loadout.PendingUpgrades > 0 && loadout.ClientOffers.Count > 0 && Time.realtimeSinceStartup > m_NextPick)
+            {
+                m_NextPick = Time.realtimeSinceStartup + 1.2f;
+                loadout.ChooseUpgradeRpc(loadout.ClientOffers.Serial, (byte)Random.Range(0, loadout.ClientOffers.Count));
+            }
+
             if (m_GameSceneTime > 0f)
             {
                 float t = Time.realtimeSinceStartup - m_GameSceneTime;
-                if ((m_ShotIndex == 0 && t > 6f) || (m_ShotIndex == 1 && t > 18f))
+                if ((m_ShotIndex == 0 && t > 20f) || (m_ShotIndex == 1 && t > 50f) || (m_ShotIndex == 2 && t > 100f))
                 {
                     string path = Path.Combine(Application.dataPath, "..", $"shot_{m_Tag}_{m_ShotIndex}.png");
                     ScreenCapture.CaptureScreenshot(path);
@@ -91,8 +100,23 @@ namespace DeadFrequency.Network
             foreach (var p in PlayerIdentity.All)
                 if (p != PlayerIdentity.Local)
                     others += $" {p.DisplayName.Value}@{(p.TryGetComponent(out PlayerMovementController m) ? m.VisualRoot.position.ToString("F1") : "?")}";
+            string combat = string.Empty;
+            if (PlayerIdentity.Local != null)
+            {
+                var me = PlayerIdentity.Local;
+                var hp = me.GetComponent<PlayerHealth>();
+                var lo = me.GetComponent<PlayerLoadout>();
+                var st = me.GetComponent<PlayerStats>();
+                string weapons = string.Empty;
+                foreach (var w in lo.Weapons) weapons += $"{w.Id}{w.Level} ";
+                combat = $" hp={hp.Health}/{hp.MaxHealth} life={hp.Life} kills={st.Kills} weapons=[{weapons.Trim()}] passives={lo.Passives.Count} pending={lo.PendingUpgrades}";
+            }
+            var team = Controller.Combat.TeamProgression.Instance;
+            int zombies = Object.FindObjectsByType<Controller.Combat.ZombieController>(FindObjectsSortMode.None).Length;
             Debug.Log($"[Test:{m_Tag}] role={(net.IsHost ? "host" : net.IsServer ? "server" : "client")} scene={SceneManager.GetActiveScene().name} " +
-                      $"flow={flow} players={PlayerIdentity.All.Count} local={local} others=[{others} ] rtt={NetDebug.RttMs} corrections={NetDebug.Corrections}");
+                      $"flow={flow} result={(GameFlowController.Instance != null ? GameFlowController.Instance.Result.ToString() : "-")} " +
+                      $"players={PlayerIdentity.All.Count} zombies={zombies} teamLv={(team != null ? team.Level : 0)} rtt={NetDebug.RttMs} " +
+                      $"corrections={NetDebug.Corrections} local={local}{combat}");
         }
     }
 }

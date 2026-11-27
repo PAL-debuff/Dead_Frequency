@@ -65,8 +65,21 @@ namespace DeadFrequency.Controller.Player
 
         Vector3 m_VisualOffset;
 
-        /// <summary>Server-controlled multiplier (e.g. carrying a heavy item). Applied identically on both sides.</summary>
-        public float SpeedMultiplier { get; set; } = 1f;
+        PlayerHealth m_Health;
+        PlayerLoadout m_Loadout;
+
+        /// <summary>
+        /// Derived only from replicated state (life state, passives), so the server and the predicting
+        /// client compute the same value. When it changes, at most one correction happens.
+        /// </summary>
+        public float SpeedMultiplier
+        {
+            get
+            {
+                if (m_Health != null && !m_Health.IsAlive) return 0f;
+                return m_Loadout != null ? m_Loadout.MoveSpeedMultiplier : 1f;
+            }
+        }
         public float DashCooldownRemaining => m_Current.DashCooldown;
         public float DashCooldownTotal => m_Settings.DashCooldown;
         public Transform VisualRoot => m_VisualRoot;
@@ -78,6 +91,8 @@ namespace DeadFrequency.Controller.Player
         {
             m_Controller = GetComponent<CharacterController>();
             m_Input = GetComponent<PlayerInputReader>();
+            m_Health = GetComponent<PlayerHealth>();
+            m_Loadout = GetComponent<PlayerLoadout>();
         }
 
         public override void OnNetworkSpawn()

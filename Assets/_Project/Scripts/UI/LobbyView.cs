@@ -62,15 +62,25 @@ namespace DeadFrequency.UI
 
             if (m_Lobby != null && m_Lobby.AutoStartAt >= 0) Refresh(); // live countdown
 
-            // Dev/test flag: -autoready marks this player ready once per lobby visit.
+            // Dev/test flags: -character N picks a survivor, -autoready marks ready once per lobby visit.
             if (!m_AutoReadySent && CommandLineArgs.Has("-autoready") && TryGetLocal(out var me) && !me.IsReady)
             {
+                if (int.TryParse(CommandLineArgs.Get("-character", ""), out int wanted) && (int)me.Character != wanted)
+                {
+                    if (Time.time >= m_NextCycle)
+                    {
+                        m_NextCycle = Time.time + 0.4f;
+                        m_Lobby.CycleCharacterRpc(1);
+                    }
+                    return;
+                }
                 m_AutoReadySent = true;
                 m_Lobby.SetReadyRpc(true);
             }
         }
 
         bool m_AutoReadySent;
+        float m_NextCycle;
 
         // ------------------------------------------------------------------ actions
 
