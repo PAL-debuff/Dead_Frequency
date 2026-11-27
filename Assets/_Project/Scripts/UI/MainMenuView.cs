@@ -26,6 +26,7 @@ namespace DeadFrequency.UI
         TextMeshProUGUI m_PopupText;
         Button m_ReconnectButton;
         ConnectionManager m_Connection;
+        SettingsPanel m_Settings;
 
         void Start()
         {
@@ -165,24 +166,51 @@ namespace DeadFrequency.UI
         {
             var canvas = UIFactory.CreateCanvas("MainMenuCanvas").transform;
 
-            var background = UIFactory.Panel(canvas, "Background", GameColors.Background);
-            UIFactory.Stretch(background.rectTransform);
+            // The 3D street scene (MenuDiorama) shows through; fades keep the menu side readable.
+            var fade = UIFactory.Gradient(canvas, "LeftFade", new Color(0.04f, 0.045f, 0.055f, 0.97f), true);
+            fade.rectTransform.anchorMin = Vector2.zero;
+            fade.rectTransform.anchorMax = new Vector2(0.62f, 1f);
+            fade.rectTransform.offsetMin = fade.rectTransform.offsetMax = Vector2.zero;
+            var solid = UIFactory.Panel(canvas, "LeftSolid", new Color(0.04f, 0.045f, 0.055f, 0.6f), false);
+            solid.rectTransform.anchorMin = Vector2.zero;
+            solid.rectTransform.anchorMax = new Vector2(0.22f, 1f);
+            solid.rectTransform.offsetMin = solid.rectTransform.offsetMax = Vector2.zero;
+            solid.raycastTarget = false;
+            var bottom = UIFactory.Gradient(canvas, "BottomFade", new Color(0f, 0f, 0f, 0.75f), false);
+            bottom.rectTransform.anchorMin = Vector2.zero;
+            bottom.rectTransform.anchorMax = new Vector2(1f, 0.25f);
+            bottom.rectTransform.offsetMin = bottom.rectTransform.offsetMax = Vector2.zero;
 
-            // Diagonal hazard stripe for a bit of character.
-            var stripe = UIFactory.Panel(canvas, "Stripe", new Color(GameColors.Accent.r, GameColors.Accent.g, GameColors.Accent.b, 0.08f));
-            UIFactory.Place(stripe.rectTransform, new Vector2(0.72f, 0.5f), Vector2.zero, new Vector2(260f, 2200f));
-            stripe.rectTransform.localRotation = Quaternion.Euler(0f, 0f, -28f);
+            // Broadcast tag, top left.
+            var tag = UIFactory.Rect("BroadcastTag", canvas);
+            UIFactory.Place(tag, new Vector2(0f, 1f), new Vector2(140f, -48f), new Vector2(700f, 30f), new Vector2(0f, 1f));
+            UIFactory.Horizontal(tag, 12f, null, TextAnchor.MiddleLeft);
+            var dot = UIFactory.Panel(tag, "LiveDot", GameColors.Danger, false);
+            dot.sprite = UIFactory.CircleSprite;
+            UIFactory.Size(dot, 14f, 14f);
+            dot.gameObject.AddComponent<UIPulse>().Speed = 4f;
+            var tagText = UIFactory.Text(tag, "LIVE  ·  EMERGENCY BROADCAST  ·  104.7 MHz", 18, GameColors.TextDim, TextAlignmentOptions.Left, FontStyles.Bold);
+            tagText.characterSpacing = 6f;
+            UIFactory.Size(tagText, 30f, 640f);
 
-            // Left column: title + form.
+            // Left column: title, form, actions.
             var column = UIFactory.Rect("Column", canvas);
-            UIFactory.Place(column, new Vector2(0f, 0.5f), new Vector2(140f, 0f), new Vector2(640f, 900f), new Vector2(0f, 0.5f));
-            UIFactory.Vertical(column, 14f, null, TextAnchor.MiddleLeft);
+            UIFactory.Place(column, new Vector2(0f, 0.5f), new Vector2(140f, -40f), new Vector2(560f, 900f), new Vector2(0f, 0.5f));
+            UIFactory.Vertical(column, 12f, null, TextAnchor.MiddleLeft);
 
-            var title = UIFactory.Text(column, GameConstants.GameTitle, 92, GameColors.Accent, TextAlignmentOptions.Left, FontStyles.Bold);
-            UIFactory.Size(title, 110f);
-            var subtitle = UIFactory.Text(column, "CO-OP ZOMBIE SURVIVAL  ·  HALDEN CROSSING", 24, GameColors.TextDim);
-            UIFactory.Size(subtitle, 40f);
-            UIFactory.Size(UIFactory.Rect("Spacer", column), 24f);
+            var title = UIFactory.Text(column, "DEAD\n<color=#FF7A1A>FREQUENCY</color>", 92, GameColors.Text, TextAlignmentOptions.BottomLeft, FontStyles.Bold);
+            title.textWrappingMode = TextWrappingModes.NoWrap;
+            title.lineSpacing = -22f;
+            title.characterSpacing = 2f;
+            UIFactory.Size(title, 190f);
+            var ruleRow = UIFactory.Rect("RuleRow", column);
+            UIFactory.Size(ruleRow, 4f);
+            var rule = UIFactory.Panel(ruleRow, "Rule", GameColors.Accent, false);
+            UIFactory.Place(rule.rectTransform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(120f, 4f), new Vector2(0f, 0.5f));
+            var subtitle = UIFactory.Text(column, "CO-OP ZOMBIE SURVIVAL  ·  1-4 PLAYERS", 21, GameColors.TextDim, TextAlignmentOptions.Left, FontStyles.Bold);
+            subtitle.characterSpacing = 6f;
+            UIFactory.Size(subtitle, 36f);
+            UIFactory.Size(UIFactory.Rect("Spacer", column), 10f);
 
             UIFactory.Label(column, "SURVIVOR NAME");
             m_Name = UIFactory.InputField(column, "Enter your name", PlayerPrefs.GetString(PrefName, "Survivor"),
@@ -203,45 +231,48 @@ namespace DeadFrequency.UI
             m_Port = UIFactory.InputField(portColumn, GameConstants.DefaultPort.ToString(),
                 PlayerPrefs.GetString(PrefPort, GameConstants.DefaultPort.ToString()), TMP_InputField.ContentType.IntegerNumber, 5);
 
-            UIFactory.Size(UIFactory.Rect("Spacer", column), 12f);
+            UIFactory.Size(UIFactory.Rect("Spacer", column), 10f);
             UIFactory.Button(column, "HOST GAME", Host, GameColors.AccentDark);
             UIFactory.Button(column, "JOIN GAME", Join);
-            UIFactory.Button(column, "DEDICATED SERVER", Server);
-            var audioRow = UIFactory.Rect("AudioRow", column);
-            UIFactory.Size(audioRow, 64f);
-            UIFactory.Horizontal(audioRow, 14f).childForceExpandWidth = true;
-            GameHudView.AddVolumeButtons(audioRow);
-            UIFactory.Button(column, "QUIT", Quit);
+            var small = UIFactory.Rect("SmallRow", column);
+            UIFactory.Size(small, 62f);
+            UIFactory.Horizontal(small, 12f).childForceExpandWidth = true;
+            UIFactory.Button(small, "SERVER", Server, null, 22);
+            UIFactory.Button(small, "SETTINGS", () => m_Settings.Open(), null, 22);
+            UIFactory.Button(small, "QUIT", Quit, null, 22);
 
-            m_Status = UIFactory.Text(column, "Host to play on this PC, or Join a host's IP address.", 20, GameColors.TextDim);
-            UIFactory.Size(m_Status, 56f);
+            m_Status = UIFactory.Text(column, "Host to play on this PC, or Join a host's IP address.", 19, GameColors.TextDim);
+            UIFactory.Size(m_Status, 52f);
 
-            var version = UIFactory.Text(canvas, $"v{GameConstants.GameVersion}  ·  Netcode for GameObjects", 18, GameColors.TextDim, TextAlignmentOptions.BottomRight);
-            UIFactory.Place(version.rectTransform, new Vector2(1f, 0f), new Vector2(-32f, 24f), new Vector2(600f, 30f));
+            var version = UIFactory.Text(canvas, $"v{GameConstants.GameVersion}  ·  Unity Netcode for GameObjects", 17, GameColors.TextDim, TextAlignmentOptions.BottomRight);
+            UIFactory.Place(version.rectTransform, new Vector2(1f, 0f), new Vector2(-40f, 28f), new Vector2(600f, 30f));
 
             BuildBriefing(canvas);
             BuildConnectingOverlay(canvas);
             BuildPopup(canvas);
+            m_Settings = SettingsPanel.Create(canvas);
         }
 
         static void BuildBriefing(Transform canvas)
         {
-            var card = UIFactory.Panel(canvas, "Briefing", GameColors.Panel);
-            UIFactory.Place(card.rectTransform, new Vector2(1f, 0.5f), new Vector2(-140f, 0f), new Vector2(620f, 520f), new Vector2(1f, 0.5f));
-            UIFactory.Vertical(card, 14f, new RectOffset(36, 36, 32, 32));
+            var card = UIFactory.Panel(canvas, "Briefing", new Color(0.05f, 0.055f, 0.065f, 0.82f));
+            UIFactory.Place(card.rectTransform, new Vector2(1f, 0f), new Vector2(-40f, 80f), new Vector2(560f, 330f), new Vector2(1f, 0f));
+            UIFactory.Shadow(card.rectTransform, 14f, 0.35f);
+            UIFactory.Vertical(card, 10f, new RectOffset(32, 32, 26, 24));
 
-            var heading = UIFactory.Text(card.transform, "// INCOMING TRANSMISSION", 22, GameColors.Accent, TextAlignmentOptions.Left, FontStyles.Bold);
-            UIFactory.Size(heading, 32f);
+            var heading = UIFactory.Text(card.transform, "// INCOMING TRANSMISSION", 19, GameColors.Accent, TextAlignmentOptions.Left, FontStyles.Bold);
+            heading.characterSpacing = 4f;
+            UIFactory.Size(heading, 28f);
             var body = UIFactory.Text(card.transform,
-                "Port Halden has fallen. The military will only answer a working radio signal.\n\n" +
-                "<color=#EDE8E0>•</color> Your weapons fire automatically. Keep moving.\n" +
-                "<color=#EDE8E0>•</color> Scavenge parts from the gas station, pharmacy and stores.\n" +
-                "<color=#EDE8E0>•</color> Deliver the right combinations to the stations in camp.\n" +
-                "<color=#EDE8E0>•</color> Send 3 signals, then survive until the helicopter lands.",
-                22, GameColors.TextDim);
-            UIFactory.Size(body, 300f);
-            var controls = UIFactory.Text(card.transform, "WASD move · MOUSE aim · SPACE dash · E interact · F craft · Q drop", 18, GameColors.TextDim, TextAlignmentOptions.Left, FontStyles.Italic);
-            UIFactory.Size(controls, 50f);
+                "Halden Crossing has fallen. The military will only answer a working radio.\n\n" +
+                "<color=#FF7A1A>01</color>  Weapons fire on their own. Keep moving.\n" +
+                "<color=#FF7A1A>02</color>  Scavenge parts from the gas station and stores.\n" +
+                "<color=#FF7A1A>03</color>  Deliver the right parts to the camp stations.\n" +
+                "<color=#FF7A1A>04</color>  Send 3 signals, then hold the helipad.",
+                19, GameColors.Text);
+            UIFactory.Size(body, 200f);
+            var controls = UIFactory.Text(card.transform, "WASD move  ·  SPACE dash  ·  E interact  ·  F craft  ·  Q drop", 16, GameColors.TextDim, TextAlignmentOptions.Left, FontStyles.Italic);
+            UIFactory.Size(controls, 30f);
         }
 
         void BuildConnectingOverlay(Transform canvas)
