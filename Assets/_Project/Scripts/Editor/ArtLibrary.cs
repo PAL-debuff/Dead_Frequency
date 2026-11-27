@@ -63,9 +63,10 @@ namespace DeadFrequency.EditorTools
             mat.SetFloat("_Metallic", 0f);
             if (emissive)
             {
-                // Emission on but black, so views can flash hits through a MaterialPropertyBlock.
+                // Emission on (near-black, since URP's material validation strips the _EMISSION keyword
+                // from pure black), so views can flash hits through a MaterialPropertyBlock.
                 mat.EnableKeyword("_EMISSION");
-                mat.SetColor("_EmissionColor", Color.black);
+                mat.SetColor("_EmissionColor", new Color(0.004f, 0.004f, 0.004f));
                 mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
             }
             mat.enableInstancing = true;

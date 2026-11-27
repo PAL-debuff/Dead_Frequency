@@ -5,12 +5,12 @@ namespace DeadFrequency.View
 {
     /// <summary>
     /// Zombie look: one animated model per <see cref="ZombieType"/> (only the spawned type is active),
-    /// walk speed driven by local movement, and a white hit flash through the material's emission.
+    /// walk speed driven by local movement, and a white hit flash (over-bright base colour).
     /// Purely cosmetic, so it runs on clients only and costs no bandwidth.
     /// </summary>
     public sealed class ZombieVisual : MonoBehaviour
     {
-        static readonly int s_Emission = Shader.PropertyToID("_EmissionColor");
+        static readonly int s_BaseColor = Shader.PropertyToID("_BaseColor");
         static readonly int s_Speed = Animator.StringToHash("Speed");
 
         [Tooltip("One model per ZombieType, in enum order.")]
@@ -49,11 +49,13 @@ namespace DeadFrequency.View
         void ApplyFlash(float flash)
         {
             if (m_Block == null) return;
-            Color glow = new Color(1f, 0.95f, 0.9f) * (flash * 1.2f);
+            // Over-bright base colour (HDR tint over the texture) reads as a white hit flash and,
+            // unlike emission, needs no shader keyword that URP could strip from the shared material.
+            Color tint = Color.Lerp(Color.white, new Color(4f, 3.8f, 3.6f), flash);
             foreach (var r in m_ActiveRenderers)
             {
                 r.GetPropertyBlock(m_Block);
-                m_Block.SetColor(s_Emission, glow);
+                m_Block.SetColor(s_BaseColor, tint);
                 r.SetPropertyBlock(m_Block);
             }
         }
