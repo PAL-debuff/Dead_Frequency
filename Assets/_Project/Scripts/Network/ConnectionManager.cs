@@ -76,6 +76,8 @@ namespace DeadFrequency.Network
             m_Transport.DisconnectTimeoutMS = 10000;
             m_Transport.HeartbeatTimeoutMS = 500;
 
+            AttachNetworkSimulator();
+
             Net.ConnectionApprovalCallback = ApprovalCheck;
             Net.OnConnectionEvent += HandleConnectionEvent;
             Net.OnClientStopped += HandleClientStopped;
@@ -87,6 +89,13 @@ namespace DeadFrequency.Network
         {
             if (CommandLineArgs.IsDedicatedServer)
             {
+                // Headless: no vsync to pace the loop, so cap it ourselves (default 2x the network tick).
+                QualitySettings.vSyncCount = 0;
+                int fps = int.TryParse(CommandLineArgs.Get("-fps", null), out var f) ? f : (int)GameConstants.TickRate * 2;
+                Application.targetFrameRate = fps > 0 ? fps : -1;
+                // The server never draws or plays anything: switch off cameras and listeners in every scene.
+                SceneManager.sceneLoaded += (_, _) => DisablePresentation();
+                DisablePresentation();
                 ushort port = CommandLineArgs.GetPort(GameConstants.DefaultPort);
                 Debug.Log($"[Server] Dedicated server starting on port {port} (v{GameConstants.GameVersion})");
                 if (!StartServer(port)) Application.Quit(1);
@@ -107,6 +116,7 @@ namespace DeadFrequency.Network
 
         void Update()
         {
+            if (Net.IsServer && !Net.IsHost && Time.unscaledTime >= m_NextStatusLog) LogServerStatus();
             if (!Net.IsServer || Time.unscaledTime < m_NextExpiryCheck) return;
             m_NextExpiryCheck = Time.unscaledTime + 1f;
             foreach (var expired in Sessions.RemoveExpired(Time.unscaledTime, GameConstants.ReconnectGraceSeconds))
@@ -114,6 +124,46 @@ namespace DeadFrequency.Network
                 Debug.Log($"[Server] Reconnect window expired for {expired.PlayerName}");
                 ServerSessionExpired?.Invoke(expired);
             }
+        }
+
+        float m_NextStatusLog;
+
+        /// <summary>
+        /// Dev builds only: <c>-lag 75 -jitter 10 -loss 2</c> adds that much one-way delay (ms), jitter (ms) and
+        /// packet loss (%) to this peer's traffic through the Multiplayer Tools Network Simulator, to test
+        /// client-side prediction and reconciliation under real-world conditions.
+        /// </summary>
+        void AttachNetworkSimulator()
+        {
+#if DEVELOPMENT_BUILD || UNITY_EDITOR
+            int lag = int.TryParse(CommandLineArgs.Get("-lag", null), out var l) ? l : 0;
+            int jitter = int.TryParse(CommandLineArgs.Get("-jitter", null), out var j) ? j : 0;
+            int loss = int.TryParse(CommandLineArgs.Get("-loss", null), out var p) ? p : 0;
+            if (lag <= 0 && jitter <= 0 && loss <= 0) return;
+            var simulator = gameObject.AddComponent<Unity.Multiplayer.Tools.NetworkSimulator.Runtime.NetworkSimulator>();
+            simulator.ConnectionPreset = Unity.Multiplayer.Tools.NetworkSimulator.Runtime.NetworkSimulatorPreset.Create(
+                "CommandLine", $"{lag} ms, {jitter} ms jitter, {loss}% loss", lag, jitter, 0, loss);
+            NetDebug.SimulatedConditions = $"{lag} ms +/-{jitter}, {loss}% loss";
+            Debug.Log($"[Net] Network simulator: {NetDebug.SimulatedConditions}");
+#endif
+        }
+
+        static void DisablePresentation()
+        {
+            foreach (var cam in FindObjectsByType<Camera>(FindObjectsSortMode.None)) cam.enabled = false;
+            foreach (var listener in FindObjectsByType<AudioListener>(FindObjectsSortMode.None)) listener.enabled = false;
+            AudioListener.pause = true;
+        }
+
+        /// <summary>Periodic one-line status for the dedicated server console.</summary>
+        void LogServerStatus()
+        {
+            m_NextStatusLog = Time.unscaledTime + 15f;
+            var scene = SceneManager.GetActiveScene().name;
+            var flow = Controller.GameFlowController.Instance;
+            string match = flow != null ? $" state={flow.State} remaining={flow.SecondsRemaining:0}s" : string.Empty;
+            Debug.Log($"[Server] players={Net.ConnectedClientsIds.Count}/{GameConstants.MaxPlayers} scene={scene}{match} " +
+                      $"zombies={Controller.Combat.ZombieController.Active.Count} fps={1f / Mathf.Max(Time.smoothDeltaTime, 0.0001f):0}");
         }
 
         // ------------------------------------------------------------------ start / stop

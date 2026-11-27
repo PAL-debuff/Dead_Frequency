@@ -19,6 +19,8 @@ namespace DeadFrequency.Network
         /// <summary>Dev flag (-godmode, server only): players take no damage. For automated objective tests.</summary>
         public static bool GodMode = Core.CommandLineArgs.Has("-godmode");
         public static bool OverlayVisible;
+        /// <summary>Set when the -lag/-jitter/-loss simulator is active, shown in the F1 overlay.</summary>
+        public static string SimulatedConditions;
         public static int Corrections;
         public static float LastCorrectionDistance;
 
