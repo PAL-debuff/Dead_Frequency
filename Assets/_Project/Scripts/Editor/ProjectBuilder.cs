@@ -45,6 +45,7 @@ namespace DeadFrequency.EditorTools
             var player = BuildPlayerPrefab();
             var zombie = BuildZombiePrefab();
             var orb = BuildXpOrbPrefab();
+            var worldItem = ObjectiveBuilder.BuildWorldItemPrefab();
             var lobby = BuildControllerPrefab<LobbyController>("LobbyController", null);
             var flow = BuildControllerPrefab<GameFlowController>("GameFlowController", c =>
             {
@@ -52,12 +53,14 @@ namespace DeadFrequency.EditorTools
                 Set(c.gameObject.AddComponent<CombatSystem>(), "m_XpOrbPrefab", orb);
                 Set(c.gameObject.AddComponent<WaveDirector>(), "m_ZombiePrefab", zombie);
                 c.gameObject.AddComponent<TeamProgression>();
+                c.gameObject.AddComponent<Controller.Interaction.OrderManager>();
+                c.gameObject.AddComponent<Controller.Interaction.CampDefense>();
             });
-            RegisterNetworkPrefabs(player, zombie, orb, lobby, flow);
+            RegisterNetworkPrefabs(player, zombie, orb, worldItem, lobby, flow);
 
             BuildMainMenuScene(lobby, flow);
             BuildLobbyScene();
-            BuildGameScene(zombie, orb);
+            BuildGameScene(zombie, orb, worldItem);
 
             ConfigureBuildSettings();
             ConfigurePlayerSettings();
@@ -156,6 +159,8 @@ namespace DeadFrequency.EditorTools
             var health = root.AddComponent<PlayerHealth>();
             root.AddComponent<PlayerStats>();
             var loadout = root.AddComponent<PlayerLoadout>();
+            var interactor = root.AddComponent<PlayerInteractor>();
+            root.AddComponent<PlayerRevive>();
             var movement = root.AddComponent<PlayerMovementController>();
 
             var visual = new GameObject("Visual").transform;
@@ -167,6 +172,11 @@ namespace DeadFrequency.EditorTools
             Prim(PrimitiveType.Cube, "Visor", body, new Vector3(0f, 1.45f, 0.33f), new Vector3(0.5f, 0.14f, 0.16f), Mat("Visor", GameColors.Hex(0x1A1C1F), 0.8f, GameColors.Hex(0x2A6A80)), false);
             Prim(PrimitiveType.Cube, "Backpack", body, new Vector3(0f, 1.05f, -0.38f), new Vector3(0.55f, 0.6f, 0.25f), Mat("Backpack", GameColors.Hex(0x3B3F2E)), false);
             Prim(PrimitiveType.Cube, "Gun", body, new Vector3(0.36f, 1.0f, 0.45f), new Vector3(0.12f, 0.14f, 0.65f), Mat("Gunmetal", GameColors.Hex(0x222428), 0.6f), false);
+            var heldItem = Prim(PrimitiveType.Cube, "HeldItem", body, new Vector3(0f, 1.05f, 0.6f), Vector3.one * 0.4f, Mat("HeldItem", Color.white, 0.3f, Color.black), false);
+            heldItem.SetActive(false);
+            var heldView = body.gameObject.AddComponent<HeldItemView>();
+            Set(heldView, "m_Interactor", interactor);
+            Set(heldView, "m_Renderer", heldItem.GetComponent<Renderer>());
             var ring = Prim(PrimitiveType.Cylinder, "Ring", visual, new Vector3(0f, 0.03f, 0f), new Vector3(1.4f, 0.015f, 1.4f), Mat("PlayerRing", Color.white, 0.2f, Color.white), false);
 
             var tagGo = new GameObject("NameTag");
@@ -362,7 +372,7 @@ namespace DeadFrequency.EditorTools
             cam.backgroundColor = GameColors.Background;
         }
 
-        static void BuildGameScene(NetworkObject zombiePrefab, NetworkObject orbPrefab)
+        static void BuildGameScene(NetworkObject zombiePrefab, NetworkObject orbPrefab, NetworkObject worldItemPrefab)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -395,13 +405,18 @@ namespace DeadFrequency.EditorTools
 
             var environment = new GameObject("Environment").transform;
             MapBuilder.Build(environment);
+            ObjectiveBuilder.BuildSceneObjects();
             BakeNavMesh(environment);
+
+            Set(new GameObject("ItemService").AddComponent<Controller.Interaction.ItemService>(), "m_WorldItemPrefab", worldItemPrefab);
 
             // Pools are registered on every peer when the scene loads, before anything is spawned.
             var pool = new GameObject("NetworkObjectPool").AddComponent<NetworkObjectPool>();
             var poolSo = new SerializedObject(pool);
             var pools = poolSo.FindProperty("m_Pools");
-            pools.arraySize = 2;
+            pools.arraySize = 3;
+            pools.GetArrayElementAtIndex(2).FindPropertyRelative("Prefab").objectReferenceValue = worldItemPrefab.gameObject;
+            pools.GetArrayElementAtIndex(2).FindPropertyRelative("Prewarm").intValue = 30;
             pools.GetArrayElementAtIndex(0).FindPropertyRelative("Prefab").objectReferenceValue = zombiePrefab.gameObject;
             pools.GetArrayElementAtIndex(0).FindPropertyRelative("Prewarm").intValue = 120;
             pools.GetArrayElementAtIndex(1).FindPropertyRelative("Prefab").objectReferenceValue = orbPrefab.gameObject;
@@ -428,13 +443,19 @@ namespace DeadFrequency.EditorTools
             hud.AddComponent<GameHudView>();
             hud.AddComponent<PlayerHudView>();
             hud.AddComponent<GameOverView>();
+            hud.AddComponent<ObjectivesHudView>();
             EditorSceneManager.SaveScene(scene, GameScenePath);
+
+            // Re-open and save once more so Netcode assigns stable ids to in-scene NetworkObjects.
+            var reopened = EditorSceneManager.OpenScene(GameScenePath);
+            EditorSceneManager.MarkSceneDirty(reopened);
+            EditorSceneManager.SaveScene(reopened);
         }
 
         static void BakeNavMesh(Transform environment)
         {
             var surface = environment.gameObject.AddComponent<Unity.AI.Navigation.NavMeshSurface>();
-            surface.collectObjects = Unity.AI.Navigation.CollectObjects.Children;
+            surface.collectObjects = Unity.AI.Navigation.CollectObjects.All; // includes stations and spawner props
             surface.useGeometry = UnityEngine.AI.NavMeshCollectGeometry.PhysicsColliders;
             surface.layerMask = (1 << GameConstants.Layers.Ground) | (1 << GameConstants.Layers.Obstacle);
             surface.BuildNavMesh();
@@ -445,13 +466,14 @@ namespace DeadFrequency.EditorTools
             {
                 // Overwrite in place so the asset keeps its GUID.
                 EditorUtility.CopySerialized(surface.navMeshData, existing);
+                existing.name = "Game_NavMesh";
                 surface.navMeshData = existing;
                 EditorUtility.SetDirty(existing);
             }
             else AssetDatabase.CreateAsset(surface.navMeshData, path);
         }
 
-        static GameObject Quad(string name, Transform parent, Vector3 localPosition, Vector3 localScale, Material material)
+        internal static GameObject Quad(string name, Transform parent, Vector3 localPosition, Vector3 localScale, Material material)
         {
             var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
             q.name = name;
@@ -465,7 +487,7 @@ namespace DeadFrequency.EditorTools
             return q;
         }
 
-        static void SetArray(Object target, string property, Object[] values)
+        internal static void SetArray(Object target, string property, Object[] values)
         {
             var so = new SerializedObject(target);
             var prop = so.FindProperty(property);
@@ -494,7 +516,7 @@ namespace DeadFrequency.EditorTools
         internal static Material GetMat(string name, Color color, float smoothness = 0.15f, Color? emission = null) =>
             Mat(name, color, smoothness, emission);
 
-        static void Set(Object target, string property, Object value)
+        internal static void Set(Object target, string property, Object value)
         {
             var so = new SerializedObject(target);
             var prop = so.FindProperty(property);
