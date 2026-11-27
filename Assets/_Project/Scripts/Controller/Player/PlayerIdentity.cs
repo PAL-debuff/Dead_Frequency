@@ -39,6 +39,15 @@ namespace DeadFrequency.Controller.Player
         {
             s_All.Add(this);
             name = $"Player [{DisplayName.Value}] (client {OwnerClientId})";
+
+            // Reconnect: restore everything the player had when they dropped.
+            if (IsServer)
+            {
+                var session = FindSession();
+                if (session != null && session.HasSavedState)
+                    foreach (var state in GetComponents<IPersistentPlayerState>()) state.RestoreFrom(session);
+            }
+
             if (IsOwner)
             {
                 Local = this;
@@ -51,18 +60,23 @@ namespace DeadFrequency.Controller.Player
             s_All.Remove(this);
             if (Local == this) Local = null;
 
-            // Remember where the player was so a reconnect puts them back in the same place.
+            // Save progress so a reconnect within the grace window gets it back.
             if (IsServer && ConnectionManager.Instance != null)
             {
-                var session = ConnectionManager.Instance.Sessions.GetByToken(FindToken());
-                if (session != null) session.LastPosition = transform.position;
+                var session = FindSession();
+                if (session == null) return;
+                session.LastPosition = transform.position;
+                foreach (var state in GetComponents<IPersistentPlayerState>()) state.SaveTo(session);
+                session.HasSavedState = true;
             }
         }
 
-        string FindToken()
+        PlayerSession FindSession()
         {
+            // Search by client id rather than the registry's client map: by the time the player object
+            // despawns after a disconnect, the client id may already be unbound from the session.
             foreach (var s in ConnectionManager.Instance.Sessions.All)
-                if (s.ClientId == OwnerClientId) return s.Token;
+                if (s.ClientId == OwnerClientId) return s;
             return null;
         }
     }
