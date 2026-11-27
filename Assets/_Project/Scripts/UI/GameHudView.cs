@@ -4,10 +4,12 @@ using DeadFrequency.Controller.Player;
 using DeadFrequency.Core;
 using DeadFrequency.Model;
 using DeadFrequency.Network;
+using DeadFrequency.View.Audio;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 namespace DeadFrequency.UI
 {
@@ -28,6 +30,9 @@ namespace DeadFrequency.UI
         GameObject m_ServerPanel;
         TextMeshProUGUI m_ServerText;
         readonly StringBuilder m_Builder = new();
+        Image m_HurtVignette;
+        float m_HurtAlpha;
+        int m_LastHealth = -1;
         int m_LastCountdown = -1;
 
         void Start()
@@ -92,7 +97,51 @@ namespace DeadFrequency.UI
             if (m_ServerPanel.activeSelf)
                 m_ServerText.text = $"DEDICATED SERVER  ·  {net.ConnectedClientsIds.Count} player(s)  ·  {flow.State}";
 
+            UpdateHurtVignette(local);
             if (m_DebugPanel.activeSelf) UpdateDebug(net);
+        }
+
+        /// <summary>Red screen edges when the local player takes damage; a steady glow while low or downed.</summary>
+        void UpdateHurtVignette(PlayerIdentity local)
+        {
+            float floor = 0f;
+            if (local != null && local.TryGetComponent(out PlayerHealth health))
+            {
+                if (m_LastHealth >= 0 && health.Health < m_LastHealth)
+                    m_HurtAlpha = Mathf.Max(m_HurtAlpha, 0.35f + 0.5f * (m_LastHealth - health.Health) / (float)health.MaxHealth * 4f);
+                m_LastHealth = health.Health;
+                float hp = health.Health / (float)health.MaxHealth;
+                floor = !health.IsAlive ? 0.55f : hp < 0.3f ? 0.25f + 0.1f * Mathf.Sin(Time.time * 6f) : 0f;
+            }
+            else m_LastHealth = -1;
+
+            m_HurtAlpha = Mathf.MoveTowards(m_HurtAlpha, 0f, Time.deltaTime * 1.6f);
+            var c = m_HurtVignette.color;
+            c.a = Mathf.Clamp01(Mathf.Max(m_HurtAlpha, floor));
+            m_HurtVignette.color = c;
+            m_HurtVignette.enabled = c.a > 0.01f;
+        }
+
+        static Sprite s_VignetteSprite;
+
+        static Sprite VignetteSprite()
+        {
+            if (s_VignetteSprite != null) return s_VignetteSprite;
+            const int size = 128;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x + 0.5f) / size * 2f - 1f, dy = (y + 0.5f) / size * 2f - 1f;
+                float r = Mathf.Sqrt(dx * dx + dy * dy) / 1.414f;
+                byte a = (byte)(Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 1f, r)) * 255f);
+                pixels[y * size + x] = new Color32(255, 255, 255, a);
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply();
+            s_VignetteSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+            return s_VignetteSprite;
         }
 
         void HandleKeys()
@@ -115,6 +164,7 @@ namespace DeadFrequency.UI
             m_Builder.Append("Role: ").Append(net.IsHost ? "Host" : net.IsServer ? "Server" : "Client").Append('\n');
             m_Builder.Append("Tick rate: ").Append(net.NetworkConfig.TickRate).Append(" Hz\n");
             m_Builder.Append("RTT: ").Append(NetDebug.RttMs).Append(" ms\n");
+            if (NetDebug.SimulatedConditions != null) m_Builder.Append("Simulated: <color=#FF7A1A>").Append(NetDebug.SimulatedConditions).Append("</color>\n");
             m_Builder.Append("Players: ").Append(PlayerIdentity.All.Count).Append('\n');
             m_Builder.Append("Prediction (F2): ").Append(NetDebug.PredictionEnabled ? "<color=#5DD16B>ON</color>" : "<color=#E5413A>OFF</color>").Append('\n');
             m_Builder.Append("Corrections: ").Append(NetDebug.Corrections).Append('\n');
@@ -130,11 +180,39 @@ namespace DeadFrequency.UI
 
         static void Leave() => ConnectionManager.Instance.LeaveToMainMenu();
 
+        /// <summary>Two buttons cycling SFX / music volume (HIGH, LOW, OFF); saved between sessions.</summary>
+        public static void AddVolumeButtons(Transform parent)
+        {
+            Button sfx = null, music = null;
+            void Refresh()
+            {
+                UIFactory.SetButtonLabel(sfx, $"SOUND: {AudioService.Describe(AudioService.SfxVolume)}");
+                UIFactory.SetButtonLabel(music, $"MUSIC: {AudioService.Describe(AudioService.MusicVolume)}");
+            }
+            sfx = UIFactory.Button(parent, "SOUND", () =>
+            {
+                AudioService.SetVolumes(AudioService.Cycle(AudioService.SfxVolume), AudioService.MusicVolume);
+                Refresh();
+            });
+            music = UIFactory.Button(parent, "MUSIC", () =>
+            {
+                AudioService.SetVolumes(AudioService.SfxVolume, AudioService.Cycle(AudioService.MusicVolume));
+                Refresh();
+            });
+            Refresh();
+        }
+
         // ------------------------------------------------------------------ layout
 
         void Build()
         {
             var canvas = UIFactory.CreateCanvas("HudCanvas", 10).transform;
+
+            m_HurtVignette = UIFactory.Panel(canvas, "HurtVignette", new Color(0.85f, 0.05f, 0.05f, 0f));
+            m_HurtVignette.sprite = VignetteSprite();
+            m_HurtVignette.raycastTarget = false;
+            UIFactory.Stretch(m_HurtVignette.rectTransform);
+            m_HurtVignette.enabled = false;
 
             var timerBg = UIFactory.Panel(canvas, "TimerPill", GameColors.Panel);
             UIFactory.Place(timerBg.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(260f, 96f), new Vector2(0.5f, 1f));
@@ -158,7 +236,7 @@ namespace DeadFrequency.UI
             // Debug overlay.
             var debug = UIFactory.Panel(canvas, "NetDebug", new Color(0f, 0f, 0f, 0.7f));
             m_DebugPanel = debug.gameObject;
-            UIFactory.Place(debug.rectTransform, new Vector2(1f, 0.5f), new Vector2(-24f, 0f), new Vector2(340f, 250f), new Vector2(1f, 0.5f));
+            UIFactory.Place(debug.rectTransform, new Vector2(1f, 0.5f), new Vector2(-24f, 0f), new Vector2(380f, 280f), new Vector2(1f, 0.5f));
             m_DebugText = UIFactory.Text(debug.transform, string.Empty, 18, GameColors.Text);
             UIFactory.Stretch(m_DebugText.rectTransform, 14f);
             m_DebugPanel.SetActive(NetDebug.OverlayVisible);
@@ -175,13 +253,14 @@ namespace DeadFrequency.UI
             m_ServerPanel.SetActive(false);
 
             // Pause menu (doesn't pause the game; the match keeps running for everyone).
-            var card = UIFactory.Modal(canvas, "PauseMenu", new Vector2(560f, 340f), out m_PauseMenu);
+            var card = UIFactory.Modal(canvas, "PauseMenu", new Vector2(560f, 500f), out m_PauseMenu);
             UIFactory.Vertical(card, 18f, new RectOffset(40, 40, 40, 40), TextAnchor.MiddleCenter);
             var title = UIFactory.Text(card, "MENU", 40, GameColors.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
             UIFactory.Size(title, 50f);
             var note = UIFactory.Text(card, "The match keeps running while this is open.", 20, GameColors.TextDim, TextAlignmentOptions.Center);
             UIFactory.Size(note, 30f);
             UIFactory.Button(card, "RESUME", () => m_PauseMenu.SetActive(false));
+            AddVolumeButtons(card);
             UIFactory.Button(card, "LEAVE MATCH", Leave, GameColors.Danger);
             m_PauseMenu.SetActive(false);
         }

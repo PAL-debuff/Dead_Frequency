@@ -26,6 +26,19 @@ namespace DeadFrequency.Controller.Interaction
             if (d.sqrMagnitude > 0.01f) m_Head.rotation = Quaternion.LookRotation(d);
         }
 
+        /// <summary>Clients: point the turret that fired this replicated shot at its target.</summary>
+        public static void AimFromShot(Vector3 from, Vector3 to)
+        {
+            CampTurret best = null;
+            float bestDistance = 1f;
+            foreach (var t in All)
+            {
+                float d = (t.Muzzle - from).sqrMagnitude;
+                if (d < bestDistance) { bestDistance = d; best = t; }
+            }
+            if (best != null) best.Aim(to);
+        }
+
         void Update()
         {
             bool active = OrderManager.Instance != null && OrderManager.Instance.TurretsActive;

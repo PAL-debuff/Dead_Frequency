@@ -23,14 +23,16 @@ namespace DeadFrequency.Controller.Interaction
             var orders = OrderManager.Instance;
             if (orders == null || !orders.TurretsActive) return;
 
-            // Everyone turns their turret heads toward the nearest zombie for the visual.
+            if (!IsServer) return; // clients aim the heads from the replicated shots (CombatFxView)
+
+            // The server (and host view) turns the heads toward the nearest zombie every frame.
             foreach (var turret in CampTurret.All)
             {
-                var nearest = ZombieController.Active.Count > 0 ? ZombieController.FindNearest(turret.Muzzle, Range) : null;
+                var nearest = ZombieController.FindNearest(turret.Muzzle, Range);
                 if (nearest != null) turret.Aim(nearest.transform.position);
             }
 
-            if (!IsServer || Time.time < m_NextShot || CombatSystem.Instance == null) return;
+            if (Time.time < m_NextShot || CombatSystem.Instance == null) return;
             m_NextShot = Time.time + Interval;
             foreach (var turret in CampTurret.All)
             {
