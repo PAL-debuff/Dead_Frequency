@@ -17,11 +17,13 @@ namespace DeadFrequency.View.Audio
         const int Voices = 28;
         const string SfxKey = "df_sfx_volume";
         const string MusicKey = "df_music_volume";
+        const string MasterKey = "df_master_volume";
 
         public static AudioService Instance { get; private set; }
 
         public static float SfxVolume { get; private set; } = 0.8f;
         public static float MusicVolume { get; private set; } = 0.5f;
+        public static float MasterVolume { get; private set; } = 1f;
 
         readonly AudioSource[] m_Voices = new AudioSource[Voices];
         readonly float[] m_VoiceStarted = new float[Voices];
@@ -189,23 +191,21 @@ namespace DeadFrequency.View.Audio
 
         // ------------------------------------------------------------------ settings
 
-        public static void SetVolumes(float sfx, float music)
+        public static void SetVolumes(float master, float music, float sfx)
         {
-            SfxVolume = Mathf.Clamp01(sfx);
+            MasterVolume = Mathf.Clamp01(master);
             MusicVolume = Mathf.Clamp01(music);
+            SfxVolume = Mathf.Clamp01(sfx);
+            AudioListener.volume = MasterVolume;
             try
             {
-                PlayerPrefs.SetFloat(SfxKey, SfxVolume);
+                PlayerPrefs.SetFloat(MasterKey, MasterVolume);
                 PlayerPrefs.SetFloat(MusicKey, MusicVolume);
+                PlayerPrefs.SetFloat(SfxKey, SfxVolume);
                 PlayerPrefs.Save();
             }
             catch { /* settings are a convenience */ }
         }
-
-        /// <summary>Cycles 100% → 50% → off for the menu buttons. Returns the new value.</summary>
-        public static float Cycle(float value) => value > 0.75f ? 0.4f : value > 0.01f ? 0f : 0.8f;
-
-        public static string Describe(float value) => value <= 0.01f ? "OFF" : value > 0.6f ? "HIGH" : "LOW";
 
         static void LoadSettings()
         {
@@ -213,6 +213,8 @@ namespace DeadFrequency.View.Audio
             {
                 SfxVolume = PlayerPrefs.GetFloat(SfxKey, 0.8f);
                 MusicVolume = PlayerPrefs.GetFloat(MusicKey, 0.4f);
+                MasterVolume = PlayerPrefs.GetFloat(MasterKey, 1f);
+                AudioListener.volume = MasterVolume;
             }
             catch { /* defaults */ }
         }

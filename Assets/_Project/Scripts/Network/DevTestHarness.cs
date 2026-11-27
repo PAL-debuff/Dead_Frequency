@@ -2,6 +2,7 @@ using System.IO;
 using DeadFrequency.Controller;
 using DeadFrequency.Controller.Player;
 using DeadFrequency.Core;
+using DeadFrequency.Model;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -29,7 +30,7 @@ namespace DeadFrequency.Network
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Install()
         {
-            if (!NetDebug.BotInput || CommandLineArgs.IsDedicatedServer) return;
+            if ((!NetDebug.BotInput && !CommandLineArgs.Has("-menushot")) || CommandLineArgs.IsDedicatedServer) return;
             var go = new GameObject("DevTestHarness");
             DontDestroyOnLoad(go);
             go.AddComponent<DevTestHarness>();
@@ -45,6 +46,33 @@ namespace DeadFrequency.Network
                 Debug.Log($"[Test:{m_Tag}] Scene loaded: {scene.name}");
                 m_GameSceneTime = scene.name == GameConstants.Scenes.Game ? Time.realtimeSinceStartup : -1f;
             };
+        }
+
+        float m_GameOverAt = -1f;
+        bool m_EndShotTaken;
+        int m_MenuShot;
+
+        /// <summary>-menushot: screenshots of the main menu, then of the settings window, then quit.</summary>
+        void CaptureMenuShots()
+        {
+            if (!CommandLineArgs.Has("-menushot") || NetworkManager.Singleton == null || NetworkManager.Singleton.IsListening) return;
+            float t = Time.realtimeSinceStartup;
+            if (m_MenuShot == 0 && t > 4f) { Capture("shot_menu.png"); m_MenuShot = 1; }
+            else if (m_MenuShot == 1 && t > 5f)
+            {
+                var settings = FindAnyObjectByType<UI.SettingsPanel>();
+                if (settings != null) settings.Open();
+                m_MenuShot = 2;
+            }
+            else if (m_MenuShot == 2 && t > 6f) { Capture("shot_settings.png"); m_MenuShot = 3; }
+            else if (m_MenuShot == 3 && t > 7f) Application.Quit();
+        }
+
+        void Capture(string file)
+        {
+            string path = Path.Combine(Application.dataPath, "..", file);
+            ScreenCapture.CaptureScreenshot(path);
+            Debug.Log($"[Test:{m_Tag}] Screenshot {path}");
         }
 
         float m_NextObjectiveStep;
@@ -125,6 +153,7 @@ namespace DeadFrequency.Network
                 Application.Quit();
             }
 
+            CaptureMenuShots();
             var net = NetworkManager.Singleton;
             if (net == null || !net.IsListening) return;
 
@@ -147,6 +176,16 @@ namespace DeadFrequency.Network
             }
 
             if (m_GameSceneTime > 0f) RunObjectiveTests(net);
+
+            if (!m_EndShotTaken && GameFlowController.Instance != null && GameFlowController.Instance.State == GameState.GameOver)
+            {
+                if (m_GameOverAt < 0f) m_GameOverAt = Time.realtimeSinceStartup;
+                else if (Time.realtimeSinceStartup - m_GameOverAt > 2f)
+                {
+                    m_EndShotTaken = true;
+                    Capture($"shot_{m_Tag}_end.png");
+                }
+            }
 
             if (m_GameSceneTime > 0f)
             {

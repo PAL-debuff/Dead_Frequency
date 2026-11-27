@@ -72,6 +72,19 @@ namespace DeadFrequency.View
             if (type == ToastType.OrderComplete) Ring(station.transform.position + Vector3.up * 0.15f, 3.5f, new Color(0.4f, 1f, 0.5f));
         }
 
+        /// <summary>A short star of lines at the muzzle.</summary>
+        void MuzzleFlash(Vector3 at, Color color)
+        {
+            var c = Color.Lerp(color, Color.white, 0.5f);
+            for (int i = 0; i < 3; i++)
+            {
+                var dir = Random.onUnitSphere * 0.28f;
+                var line = GetLine(2, 0.09f, 0.05f, c);
+                line.Renderer.SetPosition(0, at - dir * 0.3f);
+                line.Renderer.SetPosition(1, at + dir);
+            }
+        }
+
         void Ring(Vector3 center, float radius, Color color)
         {
             const int points = 32;
@@ -92,16 +105,23 @@ namespace DeadFrequency.View
                 var weapon = db.GetWeapon(shot.Weapon);
                 if (weapon == null) continue;
                 if (shot.Shooter == 255 && !NetworkManager.Singleton.IsServer) Controller.Interaction.CampTurret.AimFromShot(shot.From, shot.To);
+                // Guns: start the tracer at the visible muzzle of the shooter's weapon, not the body centre.
+                Vector3 from = shot.From;
+                if (weapon.Kind != WeaponKind.MeleeArc && shot.Shooter != 255 && PlayerVisual.TryGetMuzzle(shot.Shooter, shot.From, out var muzzle))
+                {
+                    from = muzzle;
+                    MuzzleFlash(muzzle, weapon.FxColor);
+                }
                 switch (weapon.Kind)
                 {
                     case WeaponKind.MeleeArc:
                         Arc(shot.From, shot.To, weapon.ArcDegrees, weapon.FxColor);
                         break;
                     case WeaponKind.Chain:
-                        Lightning(shot.From, shot.To, weapon.FxColor);
+                        Lightning(from, shot.To, weapon.FxColor);
                         break;
                     default:
-                        Tracer(shot.From, shot.To, weapon.FxColor, weapon.Kind == WeaponKind.Spread ? 0.05f : 0.07f);
+                        Tracer(from, shot.To, weapon.FxColor, weapon.Kind == WeaponKind.Spread ? 0.05f : 0.07f);
                         break;
                 }
             }

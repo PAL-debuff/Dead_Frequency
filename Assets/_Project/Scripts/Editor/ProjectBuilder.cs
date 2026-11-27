@@ -179,12 +179,14 @@ namespace DeadFrequency.EditorTools
             };
             var models = new GameObject[survivors.Length];
             var animators = new Object[survivors.Length];
+            var weapons = new Object[survivors.Length];
             for (int i = 0; i < survivors.Length; i++)
             {
                 var (model, idle, move, weapon) = survivors[i];
                 string path = ArtLibrary.Character(model);
                 var animController = ArtLibrary.Controller($"Player_{(Model.CharacterId)i}", path, idle, move, 5f, true);
-                models[i] = ArtLibrary.Character(path, body, 1.75f, animController, weapon);
+                models[i] = ArtLibrary.Character(path, body, 1.9f, animController, weapon);
+                weapons[i] = System.Array.Find(models[i].GetComponentsInChildren<Renderer>(true), r => r.name == weapon);
                 models[i].name = ((Model.CharacterId)i).ToString();
                 animators[i] = models[i].GetComponent<Animator>();
                 models[i].SetActive(i == 0);
@@ -238,6 +240,7 @@ namespace DeadFrequency.EditorTools
             Set(view, "m_BodyPivot", body);
             SetArray(view, "m_CharacterModels", models);
             SetArray(view, "m_Animators", animators);
+            SetArray(view, "m_Weapons", weapons);
             Set(view, "m_RingRenderer", ring.GetComponent<Renderer>());
             Set(view, "m_NameTag", tag);
             Set(movement, "m_VisualRoot", visual);
@@ -287,7 +290,7 @@ namespace DeadFrequency.EditorTools
                 var (model, move, speed) = types[i];
                 string path = ArtLibrary.Character(model);
                 var animController = ArtLibrary.Controller($"Zombie_{(Model.ZombieType)i}", path, "Idle", move, speed, false);
-                models[i] = ArtLibrary.Character(path, visual, 1.8f, animController);
+                models[i] = ArtLibrary.Character(path, visual, 1.3f, animController); // stocky, big-headed models read larger than survivors from above
                 models[i].name = ((Model.ZombieType)i).ToString();
                 animators[i] = models[i].GetComponent<Animator>();
                 models[i].SetActive(i == 0);
@@ -347,7 +350,7 @@ namespace DeadFrequency.EditorTools
         static void BuildMainMenuScene(NetworkObject lobbyPrefab, NetworkObject flowPrefab)
         {
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            CreateUiCamera();
+            MenuDioramaBuilder.Build(); // 3D backdrop with its own camera and listener
 
             var netGo = new GameObject("NetworkManager");
             var net = netGo.AddComponent<NetworkManager>();
@@ -384,6 +387,7 @@ namespace DeadFrequency.EditorTools
             var cam = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = GameColors.Background;
+            cam.gameObject.AddComponent<AudioListener>(); // menu music and UI clicks need a listener
         }
 
         static void BuildGameScene(NetworkObject zombiePrefab, NetworkObject orbPrefab, NetworkObject worldItemPrefab)
