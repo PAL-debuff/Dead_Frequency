@@ -1,0 +1,98 @@
+using System.IO;
+using DeadFrequency.Controller;
+using DeadFrequency.Controller.Player;
+using DeadFrequency.Core;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace DeadFrequency.Network
+{
+    /// <summary>
+    /// Development-only helper for automated multi-instance tests. Active only with the -bot flag:
+    /// <list type="bullet">
+    /// <item>-autostart -minplayers N : the host starts the match once N players are ready</item>
+    /// <item>-quitafter S             : quit after S seconds</item>
+    /// <item>logs network state every 2 s and saves screenshots during the match</item>
+    /// </list>
+    /// </summary>
+    public sealed class DevTestHarness : MonoBehaviour
+    {
+        float m_NextLog;
+        float m_GameSceneTime = -1f;
+        int m_ShotIndex;
+        float m_QuitAt = -1f;
+        int m_MinPlayers;
+        string m_Tag;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void Install()
+        {
+            if (!NetDebug.BotInput || CommandLineArgs.IsDedicatedServer) return;
+            var go = new GameObject("DevTestHarness");
+            DontDestroyOnLoad(go);
+            go.AddComponent<DevTestHarness>();
+        }
+
+        void Awake()
+        {
+            m_Tag = CommandLineArgs.Get("-name", "bot");
+            m_MinPlayers = int.TryParse(CommandLineArgs.Get("-minplayers", "1"), out var n) ? n : 1;
+            if (float.TryParse(CommandLineArgs.Get("-quitafter", ""), out var q)) m_QuitAt = q;
+            SceneManager.sceneLoaded += (scene, _) =>
+            {
+                Debug.Log($"[Test:{m_Tag}] Scene loaded: {scene.name}");
+                m_GameSceneTime = scene.name == GameConstants.Scenes.Game ? Time.realtimeSinceStartup : -1f;
+            };
+        }
+
+        void Update()
+        {
+            if (m_QuitAt > 0f && Time.realtimeSinceStartup > m_QuitAt)
+            {
+                Debug.Log($"[Test:{m_Tag}] Quitting after {m_QuitAt} s");
+                m_QuitAt = -1f;
+                Application.Quit();
+            }
+
+            var net = NetworkManager.Singleton;
+            if (net == null || !net.IsListening) return;
+
+            // Host auto-start once enough players are ready.
+            var lobby = LobbyController.Instance;
+            if (net.IsHost && CommandLineArgs.Has("-autostart") && lobby != null && lobby.enabled &&
+                lobby.Players.Count >= m_MinPlayers && lobby.AllReady)
+            {
+                Debug.Log($"[Test:{m_Tag}] All {lobby.Players.Count} players ready, starting match");
+                lobby.RequestStartRpc();
+                lobby.enabled = false;
+            }
+
+            if (m_GameSceneTime > 0f)
+            {
+                float t = Time.realtimeSinceStartup - m_GameSceneTime;
+                if ((m_ShotIndex == 0 && t > 6f) || (m_ShotIndex == 1 && t > 18f))
+                {
+                    string path = Path.Combine(Application.dataPath, "..", $"shot_{m_Tag}_{m_ShotIndex}.png");
+                    ScreenCapture.CaptureScreenshot(path);
+                    Debug.Log($"[Test:{m_Tag}] Screenshot {path}");
+                    m_ShotIndex++;
+                }
+            }
+
+            if (Time.realtimeSinceStartup < m_NextLog) return;
+            m_NextLog = Time.realtimeSinceStartup + 2f;
+
+            string flow = GameFlowController.Instance != null
+                ? $"{GameFlowController.Instance.State} {GameFlowController.Instance.SecondsRemaining:0}s"
+                : "-";
+            string local = PlayerIdentity.Local != null ? PlayerIdentity.Local.transform.position.ToString("F2") : "none";
+            string others = string.Empty;
+            foreach (var p in PlayerIdentity.All)
+                if (p != PlayerIdentity.Local)
+                    others += $" {p.DisplayName.Value}@{(p.TryGetComponent(out PlayerMovementController m) ? m.VisualRoot.position.ToString("F1") : "?")}";
+            Debug.Log($"[Test:{m_Tag}] role={(net.IsHost ? "host" : net.IsServer ? "server" : "client")} scene={SceneManager.GetActiveScene().name} " +
+                      $"flow={flow} players={PlayerIdentity.All.Count} local={local} others=[{others} ] rtt={NetDebug.RttMs} corrections={NetDebug.Corrections}");
+        }
+    }
+}
