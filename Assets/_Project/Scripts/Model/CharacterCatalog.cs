@@ -36,7 +36,7 @@ namespace DeadFrequency.Model
             new CharacterInfo("HANK", "Firefighter", "Fire Axe", "+20 max HP. Carries heavy supplies without slowing down."),
             new CharacterInfo("REYES", "Police Officer", "9mm Pistol", "+10% crit chance. Bullets pierce one extra zombie."),
             new CharacterInfo("MEI", "Paramedic", "Defib Taser", "Heals nearby allies 1 HP/s. Revives twice as fast."),
-            new CharacterInfo("DEX", "Engineer", "Sentry Turret", "Crafts at the workbench twice as fast."),
+            new CharacterInfo("DEX", "Engineer", "Nail Gun", "Crafts at the workbench twice as fast."),
         };
 
         public static CharacterInfo Get(CharacterId id) => s_Infos[(int)id % Count];
