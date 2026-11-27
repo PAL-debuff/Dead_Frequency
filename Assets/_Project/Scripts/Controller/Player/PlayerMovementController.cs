@@ -67,6 +67,7 @@ namespace DeadFrequency.Controller.Player
 
         PlayerHealth m_Health;
         PlayerLoadout m_Loadout;
+        PlayerInteractor m_Interactor;
 
         /// <summary>
         /// Derived only from replicated state (life state, passives), so the server and the predicting
@@ -77,7 +78,8 @@ namespace DeadFrequency.Controller.Player
             get
             {
                 if (m_Health != null && !m_Health.IsAlive) return 0f;
-                return m_Loadout != null ? m_Loadout.MoveSpeedMultiplier : 1f;
+                float speed = m_Loadout != null ? m_Loadout.MoveSpeedMultiplier : 1f;
+                return m_Interactor != null ? speed * m_Interactor.CarrySpeedMultiplier : speed;
             }
         }
         public float DashCooldownRemaining => m_Current.DashCooldown;
@@ -93,6 +95,7 @@ namespace DeadFrequency.Controller.Player
             m_Input = GetComponent<PlayerInputReader>();
             m_Health = GetComponent<PlayerHealth>();
             m_Loadout = GetComponent<PlayerLoadout>();
+            m_Interactor = GetComponent<PlayerInteractor>();
         }
 
         public override void OnNetworkSpawn()
