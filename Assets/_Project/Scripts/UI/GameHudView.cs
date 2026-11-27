@@ -64,8 +64,8 @@ namespace DeadFrequency.UI
                 case GameState.Playing:
                     m_Countdown.gameObject.SetActive(false);
                     m_Timer.text = FormatTime(remaining);
-                    m_Timer.color = remaining < 60f ? GameColors.Danger : GameColors.Text;
-                    m_Banner.text = "SURVIVE UNTIL EVAC";
+                    m_Timer.color = flow.EvacCalled ? GameColors.Success : remaining < 60f ? GameColors.Danger : GameColors.Text;
+                    m_Banner.text = flow.EvacCalled ? "HELICOPTER INBOUND" : "SEND 3 RADIO SIGNALS";
                     break;
                 case GameState.GameOver:
                     m_Countdown.gameObject.SetActive(false);
