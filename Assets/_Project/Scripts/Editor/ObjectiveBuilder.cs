@@ -65,18 +65,18 @@ namespace DeadFrequency.EditorTools
             Deco(generator.transform, "Exhaust", new Vector3(0.6f, 1.35f, 0f), new Vector3(0.15f, 0.5f, 0.15f), M("Metal", 0x6B6E73, 0.5f));
 
             var med = Station(StationType.MedTent, new Vector3(6f, 0f, -6f), 2.8f, 3f);
-            Block(med.transform, "Tent", new Vector3(0f, 1f, 0f), new Vector3(3f, 2f, 3f), M("TentWhite", 0xD8D4CA));
-            Deco(med.transform, "CrossH", new Vector3(0f, 2.02f, 0f), new Vector3(1.4f, 0.05f, 0.4f), M("RedCross", 0xD12A22, 0.3f, 0xD12A22, 1.2f));
-            Deco(med.transform, "CrossV", new Vector3(0f, 2.02f, 0f), new Vector3(0.4f, 0.05f, 1.4f), M("RedCross", 0xD12A22, 0.3f, 0xD12A22, 1.2f));
+            ArtLibrary.Dress(Block(med.transform, "Tent", new Vector3(0f, 1f, 0f), new Vector3(3f, 2f, 3f), M("TentWhite", 0xD8D4CA)), ArtLibrary.Survival("tent-canvas"));
+            // Red cross on the ground in front of the tent so the station reads at a glance.
+            Deco(med.transform, "CrossH", new Vector3(0f, 0.03f, -2.1f), new Vector3(1.4f, 0.02f, 0.4f), M("RedCross", 0xD12A22, 0.3f, 0xD12A22, 1.2f));
+            Deco(med.transform, "CrossV", new Vector3(0f, 0.03f, -2.1f), new Vector3(0.4f, 0.02f, 1.4f), M("RedCross", 0xD12A22, 0.3f, 0xD12A22, 1.2f));
 
             var armory = Station(StationType.Armory, new Vector3(1.5f, 0f, -9.5f), 2.3f, 2.2f);
-            Block(armory.transform, "Crate", new Vector3(0f, 0.5f, 0f), new Vector3(2f, 1f, 1.2f), M("ArmoryOlive", 0x4E5A2C));
-            Deco(armory.transform, "Stripe", new Vector3(0f, 0.75f, 0f), new Vector3(2.02f, 0.12f, 1.22f), M("SafetyOrange", 0xE8641C));
+            ArtLibrary.Dress(Block(armory.transform, "Crate", new Vector3(0f, 0.5f, 0f), new Vector3(2f, 1f, 1.2f), M("ArmoryOlive", 0x4E5A2C)), ArtLibrary.Env("Chest_Special"));
 
             var bench = NetObj("Workbench", new Vector3(-9.5f, 0f, 1.5f));
             var workbench = bench.AddComponent<Workbench>();
             SetFloat(workbench, "m_Radius", 2.3f);
-            Block(bench.transform, "Table", new Vector3(0f, 0.45f, 0f), new Vector3(1.2f, 0.9f, 2.2f), M("Wood", 0x6E4A2A));
+            ArtLibrary.Dress(Block(bench.transform, "Table", new Vector3(0f, 0.45f, 0f), new Vector3(1.2f, 0.9f, 2.2f), M("Wood", 0x6E4A2A)), ArtLibrary.Survival("workbench"), 0f, 1f, true);
             var contents = ProjectBuilder.Prim(PrimitiveType.Cube, "Contents", bench.transform, new Vector3(0f, 1.15f, 0f), Vector3.one * 0.4f, M("BenchItem", 0xFFFFFF, 0.3f, 0x000000), false);
             contents.SetActive(false);
             ProjectBuilder.Set(workbench, "m_ContentsRenderer", contents.GetComponent<Renderer>());
@@ -176,7 +176,12 @@ namespace DeadFrequency.EditorTools
         {
             var go = NetObj($"Spawner_{name.Replace(' ', '_')}", position);
             var spawner = go.AddComponent<ItemSpawner>();
-            if (prop) Block(go.transform, "Prop", new Vector3(0f, propSize.y * 0.5f, 0f), propSize, M($"Prop_{propColor:X6}", propColor));
+            if (prop)
+            {
+                var block = Block(go.transform, "Prop", new Vector3(0f, propSize.y * 0.5f, 0f), propSize, M($"Prop_{propColor:X6}", propColor));
+                if (name == "Wrecked Pickup") ArtLibrary.Dress(block, ArtLibrary.Vehicle("Vehicle_Pickup"));
+                else if (name == "Military Crate") ArtLibrary.Dress(block, ArtLibrary.Env("Chest"));
+            }
 
             var slotTransforms = new Object[slots.Length];
             for (int i = 0; i < slots.Length; i++)

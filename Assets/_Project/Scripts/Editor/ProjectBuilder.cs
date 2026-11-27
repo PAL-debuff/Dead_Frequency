@@ -41,6 +41,7 @@ namespace DeadFrequency.EditorTools
         {
             ConfigureLayers();
             DatabaseBuilder.Build();
+            ArtLibrary.Configure();
 
             var player = BuildPlayerPrefab();
             var zombie = BuildZombiePrefab();
@@ -168,10 +169,26 @@ namespace DeadFrequency.EditorTools
             var body = new GameObject("Body").transform;
             body.SetParent(visual, false);
 
-            var torso = Prim(PrimitiveType.Capsule, "Torso", body, new Vector3(0f, 0.9f, 0f), new Vector3(0.8f, 0.9f, 0.8f), Mat("PlayerBody", Color.white), false);
-            Prim(PrimitiveType.Cube, "Visor", body, new Vector3(0f, 1.45f, 0.33f), new Vector3(0.5f, 0.14f, 0.16f), Mat("Visor", GameColors.Hex(0x1A1C1F), 0.8f, GameColors.Hex(0x2A6A80)), false);
-            Prim(PrimitiveType.Cube, "Backpack", body, new Vector3(0f, 1.05f, -0.38f), new Vector3(0.55f, 0.6f, 0.25f), Mat("Backpack", GameColors.Hex(0x3B3F2E)), false);
-            Prim(PrimitiveType.Cube, "Gun", body, new Vector3(0.36f, 1.0f, 0.45f), new Vector3(0.12f, 0.14f, 0.65f), Mat("Gunmetal", GameColors.Hex(0x222428), 0.6f), false);
+            // One survivor model per CharacterId (Quaternius Zombie Apocalypse Kit); PlayerVisual enables the chosen one.
+            var survivors = new (string model, string idle, string move, string weapon)[]
+            {
+                ("Characters_Matt", "Idle", "Run", "Axe"),             // Firefighter (fire axe)
+                ("Characters_Shaun", "Idle_Gun", "Run_Gun", "Pistol"), // Police (pistol)
+                ("Characters_Lis", "Idle_Gun", "Run_Gun", "Pistol"),   // Medic (taser)
+                ("Characters_Sam", "Idle_Gun", "Run_Gun", "SMG"),      // Engineer (nail gun)
+            };
+            var models = new GameObject[survivors.Length];
+            var animators = new Object[survivors.Length];
+            for (int i = 0; i < survivors.Length; i++)
+            {
+                var (model, idle, move, weapon) = survivors[i];
+                string path = ArtLibrary.Character(model);
+                var animController = ArtLibrary.Controller($"Player_{(Model.CharacterId)i}", path, idle, move, 5f, true);
+                models[i] = ArtLibrary.Character(path, body, 1.75f, animController, weapon);
+                models[i].name = ((Model.CharacterId)i).ToString();
+                animators[i] = models[i].GetComponent<Animator>();
+                models[i].SetActive(i == 0);
+            }
             var heldItem = Prim(PrimitiveType.Cube, "HeldItem", body, new Vector3(0f, 1.05f, 0.6f), Vector3.one * 0.4f, Mat("HeldItem", Color.white, 0.3f, Color.black), false);
             heldItem.SetActive(false);
             var heldView = body.gameObject.AddComponent<HeldItemView>();
@@ -219,7 +236,8 @@ namespace DeadFrequency.EditorTools
             Set(view, "m_HealthFill", fill.transform);
             Set(view, "m_HealthFillRenderer", fill.GetComponent<Renderer>());
             Set(view, "m_BodyPivot", body);
-            Set(view, "m_BodyRenderer", torso.GetComponent<Renderer>());
+            SetArray(view, "m_CharacterModels", models);
+            SetArray(view, "m_Animators", animators);
             Set(view, "m_RingRenderer", ring.GetComponent<Renderer>());
             Set(view, "m_NameTag", tag);
             Set(movement, "m_VisualRoot", visual);
@@ -253,33 +271,29 @@ namespace DeadFrequency.EditorTools
             var visual = new GameObject("Visual").transform;
             visual.SetParent(root.transform, false);
             var view = visual.gameObject.AddComponent<ZombieVisual>();
-            var body = new GameObject("Body").transform;
-            body.SetParent(visual, false);
 
-            var skin = Mat("ZombieSkin", Color.white, 0.1f, Color.black);
-            var clothes = Mat("ZombieClothes", Color.white, 0.1f, Color.black);
-            var torso = Prim(PrimitiveType.Capsule, "Torso", body, new Vector3(0f, 1.05f, 0f), new Vector3(0.72f, 0.55f, 0.55f), clothes, false);
-            var legL = Prim(PrimitiveType.Cube, "LegL", body, new Vector3(-0.17f, 0.35f, 0f), new Vector3(0.24f, 0.7f, 0.24f), clothes, false);
-            var legR = Prim(PrimitiveType.Cube, "LegR", body, new Vector3(0.17f, 0.35f, 0f), new Vector3(0.24f, 0.7f, 0.24f), clothes, false);
-            var head = Prim(PrimitiveType.Sphere, "Head", body, new Vector3(0f, 1.78f, 0.06f), Vector3.one * 0.48f, skin, false);
-            var eyes = Mat("ZombieEyes", GameColors.Hex(0xFF3010), 0.5f, GameColors.Hex(0xFF3010) * 3f);
-            Prim(PrimitiveType.Cube, "EyeL", body, new Vector3(-0.1f, 1.82f, 0.28f), new Vector3(0.08f, 0.05f, 0.04f), eyes, false);
-            Prim(PrimitiveType.Cube, "EyeR", body, new Vector3(0.1f, 1.82f, 0.28f), new Vector3(0.08f, 0.05f, 0.04f), eyes, false);
-
-            var armL = new GameObject("ArmL").transform;
-            armL.SetParent(body, false);
-            armL.localPosition = new Vector3(-0.42f, 1.4f, 0f);
-            var armLMesh = Prim(PrimitiveType.Cube, "Mesh", armL, new Vector3(0f, -0.35f, 0f), new Vector3(0.17f, 0.7f, 0.17f), skin, false);
-            var armR = new GameObject("ArmR").transform;
-            armR.SetParent(body, false);
-            armR.localPosition = new Vector3(0.42f, 1.4f, 0f);
-            var armRMesh = Prim(PrimitiveType.Cube, "Mesh", armR, new Vector3(0f, -0.35f, 0f), new Vector3(0.17f, 0.7f, 0.17f), skin, false);
-
-            Set(view, "m_Body", body);
-            Set(view, "m_ArmLeft", armL);
-            Set(view, "m_ArmRight", armR);
-            SetArray(view, "m_SkinRenderers", new Object[] { head.GetComponent<Renderer>(), armLMesh.GetComponent<Renderer>(), armRMesh.GetComponent<Renderer>() });
-            SetArray(view, "m_ClothesRenderers", new Object[] { torso.GetComponent<Renderer>(), legL.GetComponent<Renderer>(), legR.GetComponent<Renderer>() });
+            // One model per ZombieType (enum order); ZombieVisual enables the spawned type.
+            var types = new (string model, string move, float speed)[]
+            {
+                ("Zombie_Basic", "Walk", 2.1f),      // Walker
+                ("Zombie_Ribcage", "Run_Arms", 4.6f), // Runner
+                ("Zombie_Chubby", "Crawl", 3.4f),    // Crawler
+                ("Zombie_Arm", "Walk", 1.6f),        // Riot Brute
+            };
+            var models = new GameObject[types.Length];
+            var animators = new Object[types.Length];
+            for (int i = 0; i < types.Length; i++)
+            {
+                var (model, move, speed) = types[i];
+                string path = ArtLibrary.Character(model);
+                var animController = ArtLibrary.Controller($"Zombie_{(Model.ZombieType)i}", path, "Idle", move, speed, false);
+                models[i] = ArtLibrary.Character(path, visual, 1.8f, animController);
+                models[i].name = ((Model.ZombieType)i).ToString();
+                animators[i] = models[i].GetComponent<Animator>();
+                models[i].SetActive(i == 0);
+            }
+            SetArray(view, "m_Models", models);
+            SetArray(view, "m_Animators", animators);
             Set(controller, "m_Visual", view);
 
             return SavePrefab(root, "Zombie").GetComponent<NetworkObject>();

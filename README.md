@@ -102,9 +102,17 @@ deliveries, order and evac stingers, countdown, helicopter loop, and a three-lay
 drums come in as zombies close in. Audio only reacts to events clients already receive, so it adds no network traffic.
 SOUND / MUSIC buttons in the main menu and the Esc menu cycle HIGH / LOW / OFF.
 
-## Assets
+## Art
 
-Placeholder art is built from primitives. `Docs/ASSET_DOWNLOADS.md` lists the CC0 packs planned for the art pass.
+CC0 models from the **Quaternius Zombie Apocalypse Kit** (survivors, zombies, vehicles, street props) and
+**Kenney** City Kit Commercial / Suburban and Survival Kit (shops, tents, workbench). Only the files in use are in
+`Assets/_Project/Art`; the full downloads live in `ExternalAssets/` (git-ignored, see `Docs/ASSET_DOWNLOADS.md`).
+
+`Editor/ArtLibrary.cs` sets up the import (URP materials, Generic rigs, looping clips, material remaps), generates
+the animator controllers (idle/run blend by speed, plus a downed pose for players) and fits each model inside the
+primitive it replaces. The primitives keep their colliders and stay in the NavMesh bake, so dressing the map never
+changes movement or pathfinding. Each player prefab carries all four survivors and each pooled zombie all four zombie
+types; the view enables the one that matches the replicated character / zombie type, so the art adds no network data.
 
 ## Git workflow
 
