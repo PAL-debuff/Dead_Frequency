@@ -26,6 +26,9 @@ namespace DeadFrequency.Controller.Player
         readonly NetworkVariable<short> m_MaxHealth = new();
         readonly NetworkVariable<PlayerLifeState> m_Life = new();
         readonly NetworkVariable<double> m_BleedOutAt = new();
+        readonly NetworkVariable<byte> m_ReviveProgress = new();
+
+        public float ReviveProgress => m_ReviveProgress.Value / 255f;
 
         PlayerLoadout m_Loadout;
         PlayerIdentity m_Identity;
@@ -76,9 +79,11 @@ namespace DeadFrequency.Controller.Player
             var flow = GameFlowController.Instance;
             if (flow == null || flow.State != GameState.Playing) return; // nothing ticks after the match ends
 
-            if (m_Life.Value == PlayerLifeState.Downed && NetworkManager.ServerTime.Time >= m_BleedOutAt.Value)
+            if (m_Life.Value == PlayerLifeState.Downed)
             {
-                m_Life.Value = PlayerLifeState.Dead;
+                // Bleed-out pauses while a teammate is reviving.
+                if (m_ReviveProgress.Value > 0) m_BleedOutAt.Value += Time.deltaTime;
+                else if (NetworkManager.ServerTime.Time >= m_BleedOutAt.Value) m_Life.Value = PlayerLifeState.Dead;
                 return;
             }
 
@@ -101,7 +106,7 @@ namespace DeadFrequency.Controller.Player
 
         public void ServerTakeDamage(float amount)
         {
-            if (!IsAlive || Time.time < m_InvulnerableUntil) return;
+            if (!IsAlive || Time.time < m_InvulnerableUntil || Network.NetDebug.GodMode) return;
             if (m_Loadout != null) amount *= m_Loadout.DamageTakenMultiplier;
 
             int next = m_Health.Value - Mathf.Max(1, Mathf.RoundToInt(amount));
@@ -114,7 +119,11 @@ namespace DeadFrequency.Controller.Player
             m_Health.Value = 0;
             m_BleedOutAt.Value = NetworkManager.ServerTime.Time + BleedOutSeconds;
             m_Life.Value = PlayerLifeState.Downed;
+            Interaction.OrderManager.Instance?.BroadcastToast(ToastType.PlayerDowned, m_Identity.ColorIndex.Value);
         }
+
+        public void ServerSetReviveProgress(float progress) =>
+            m_ReviveProgress.Value = (byte)Mathf.RoundToInt(Mathf.Clamp01(progress) * 255f);
 
         public void ServerHeal(int amount)
         {
