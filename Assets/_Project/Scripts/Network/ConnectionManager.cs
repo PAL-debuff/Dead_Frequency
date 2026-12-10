@@ -33,6 +33,7 @@ namespace DeadFrequency.Network
         static string s_LastName = "Survivor";
         static string s_LastAddress = GameConstants.DefaultAddress;
         static ushort s_LastPort = GameConstants.DefaultPort;
+        static string s_LastJoinCode;
 
         public event Action<ConnectionStatus> StatusChanged;
         /// <summary>Server only. Raised when a player joins or reconnects.</summary>
@@ -50,6 +51,8 @@ namespace DeadFrequency.Network
         public string LocalPlayerName => s_LastName;
         public string LastAddress => s_LastAddress;
         public ushort LastPort => s_LastPort;
+        /// <summary>Relay join code of the current online room (host and clients), or null for IP sessions.</summary>
+        public string JoinCode { get; private set; }
 
         UnityTransport m_Transport;
         bool m_LeavingIntentionally;
@@ -212,7 +215,69 @@ namespace DeadFrequency.Network
             return true;
         }
 
-        public void Reconnect() => StartClient(s_LastName, s_LastAddress, s_LastPort);
+        public void Reconnect()
+        {
+            if (!string.IsNullOrEmpty(s_LastJoinCode)) StartClientOnline(s_LastName, s_LastJoinCode);
+            else StartClient(s_LastName, s_LastAddress, s_LastPort);
+        }
+
+        /// <summary>Where the last session was, for "Reconnecting to ..." messages.</summary>
+        public string LastDestination => !string.IsNullOrEmpty(s_LastJoinCode) ? $"room {s_LastJoinCode}" : $"{s_LastAddress}:{s_LastPort}";
+
+        // ------------------------------------------------------------------ online (Unity Relay)
+
+        /// <summary>Hosts through Unity Relay: works over mobile data and home routers; friends join with the code.</summary>
+        public async void StartHostOnline(string playerName)
+        {
+            Prepare(playerName, "relay", 0);
+            SetStatus(ConnectionStatus.Connecting);
+            try
+            {
+                JoinCode = await RelayConnector.CreateRoomAsync(m_Transport, GameConstants.MaxPlayers - 1);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[Relay] Create failed: {e.Message}");
+                FailToMenu(RelayConnector.Explain(e));
+                return;
+            }
+            if (this == null || m_LeavingIntentionally) return; // cancelled while waiting
+            if (!Net.StartHost())
+            {
+                FailToMenu("Could not start hosting the online room.");
+                return;
+            }
+            Role = NetworkRole.Host;
+            SetStatus(ConnectionStatus.Connected);
+            LoadNetworkScene(GameConstants.Scenes.Lobby);
+        }
+
+        /// <summary>Joins an online room by its Relay join code.</summary>
+        public async void StartClientOnline(string playerName, string joinCode)
+        {
+            string code = RelayConnector.NormalizeCode(joinCode);
+            Prepare(playerName, "relay", 0);
+            s_LastJoinCode = code;
+            SetStatus(ConnectionStatus.Connecting);
+            try
+            {
+                await RelayConnector.JoinRoomAsync(m_Transport, code);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[Relay] Join failed: {e.Message}");
+                FailToMenu(RelayConnector.Explain(e));
+                return;
+            }
+            if (this == null || m_LeavingIntentionally) return;
+            JoinCode = code;
+            if (!Net.StartClient())
+            {
+                FailToMenu("Could not connect to the online room.");
+                return;
+            }
+            Role = NetworkRole.Client;
+        }
 
         /// <summary>Leave the session on purpose (Leave button, Cancel while connecting, Stop server).</summary>
         public void LeaveToMainMenu(string message = null, bool canReconnect = false)
@@ -237,6 +302,8 @@ namespace DeadFrequency.Network
             s_LastName = SanitizeName(playerName);
             s_LastAddress = address;
             s_LastPort = port;
+            s_LastJoinCode = null; // set again by StartClientOnline
+            JoinCode = null;
             m_LeavingIntentionally = false;
             m_WasConnected = false;
             MatchInProgress = false;
