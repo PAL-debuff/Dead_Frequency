@@ -41,6 +41,63 @@ namespace DeadFrequency.EditorTools
             if (BuildClient(true)) BuildServer(true);
         }
 
+        // ------------------------------------------------------------------ Android
+
+        /// <summary>Play Store package name. Cannot change after the first upload to Google Play.</summary>
+        public const string AndroidPackage = "com.paldebuff.deadfrequency";
+        /// <summary>Must increase with every upload to Google Play.</summary>
+        public const int AndroidVersionCode = 1;
+        const string AndroidApkPath = "Builds/Android/DeadFrequency.apk";
+        const string AndroidAabPath = "Builds/Android/DeadFrequency.aab";
+
+        [MenuItem("Dead Frequency/Build/Android Test APK", priority = 120)]
+        public static void BuildAndroidApkMenu() => BuildAndroid(true, false);
+
+        [MenuItem("Dead Frequency/Build/Android Release AAB (Play Store)", priority = 121)]
+        public static void BuildAndroidAabMenu() => BuildAndroid(false, true);
+
+        /// <summary>
+        /// Google Play requirements: 64-bit (IL2CPP + ARM64), target API 36, an App Bundle for upload.
+        /// The test APK is signed with the debug key for sideloading; the release AAB needs the upload
+        /// keystore set in Player Settings (never commit it, and back it up: it can't be replaced).
+        /// </summary>
+        public static bool BuildAndroid(bool development, bool appBundle)
+        {
+            ConfigureAndroid();
+            EditorUserBuildSettings.buildAppBundle = appBundle;
+            var options = new BuildPlayerOptions
+            {
+                scenes = Scenes,
+                locationPathName = appBundle ? AndroidAabPath : AndroidApkPath,
+                target = BuildTarget.Android,
+                targetGroup = BuildTargetGroup.Android,
+                options = development ? BuildOptions.Development : BuildOptions.None,
+            };
+            Directory.CreateDirectory("Builds/Android");
+            return Run(appBundle ? "Android AAB" : "Android APK", options);
+        }
+
+        public static void ConfigureAndroid()
+        {
+            var target = NamedBuildTarget.Android;
+            PlayerSettings.SetApplicationIdentifier(target, AndroidPackage);
+            PlayerSettings.SetScriptingBackend(target, ScriptingImplementation.IL2CPP);
+            PlayerSettings.SetManagedStrippingLevel(target, ManagedStrippingLevel.Minimal); // Netcode uses reflection-free codegen, but stay safe
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
+            PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
+            PlayerSettings.Android.forceInternetPermission = true; // Unity Transport uses native sockets Unity can't auto-detect
+            PlayerSettings.Android.renderOutsideSafeArea = false;  // keep the UI clear of notches and punch-hole cameras
+            PlayerSettings.Android.bundleVersionCode = AndroidVersionCode;
+            PlayerSettings.bundleVersion = GameConstants.GameVersion;
+
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToLandscapeLeft = true;
+            PlayerSettings.allowedAutorotateToLandscapeRight = true;
+            PlayerSettings.allowedAutorotateToPortrait = false;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown = false;
+        }
+
         public static bool BuildClient(bool development)
         {
             var options = new BuildPlayerOptions

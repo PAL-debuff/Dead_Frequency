@@ -102,6 +102,18 @@ deliveries, order and evac stingers, countdown, helicopter loop, and a three-lay
 drums come in as zombies close in. Audio only reacts to events clients already receive, so it adds no network traffic.
 SOUND / MUSIC buttons in the main menu and the Esc menu cycle HIGH / LOW / OFF.
 
+## Android (work in progress, `feature/android`)
+
+- **Build:** *Dead Frequency → Build → Android Test APK* (debug-signed, for sideloading) or *Android Release AAB*
+  (Play Store upload; needs the upload keystore in Player Settings). IL2CPP, ARM64, target API 36, landscape.
+- **Controls:** a floating joystick (left thumb) and DASH / GRAB / HOLD / DROP buttons drive a virtual gamepad, so the
+  player code reads touch exactly like a controller. A pause button replaces Esc (Android's back button also pauses).
+- **Phone layout:** UI scaled ~20% larger and fitted to screen height; content stays out of camera cut-outs.
+- **Performance:** 60 fps by default (Battery saver: 30), "High graphics" toggles shadows and full-resolution rendering,
+  and a phone hosting the match spawns 30% fewer zombies.
+- **Preview on PC:** run the Windows build with `-mobile` to get the phone layout and touch controls (mouse works).
+- **Online play:** for now, phones connect by IP on the same Wi-Fi. Join codes over Unity Relay are the next step.
+
 ## Art
 
 CC0 models from the **Quaternius Zombie Apocalypse Kit** (survivors, zombies, vehicles, street props) and
