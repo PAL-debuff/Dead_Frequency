@@ -121,7 +121,7 @@ SOUND / MUSIC buttons in the main menu and the Esc menu cycle HIGH / LOW / OFF.
 
 CC0 models from the **Quaternius Zombie Apocalypse Kit** (survivors, zombies, vehicles, street props) and
 **Kenney** City Kit Commercial / Suburban and Survival Kit (shops, tents, workbench). Only the files in use are in
-`Assets/_Project/Art`; the full downloads live in `ExternalAssets/` (git-ignored, see `Docs/ASSET_DOWNLOADS.md`).
+`Assets/_Project/Art`; the full downloads live in `ExternalAssets/` (git-ignored, see `docs/ASSET_DOWNLOADS.md`).
 
 `Editor/ArtLibrary.cs` sets up the import (URP materials, Generic rigs, looping clips, material remaps), generates
 the animator controllers (idle/run blend by speed, plus a downed pose for players) and fits each model inside the
