@@ -26,6 +26,9 @@ namespace DeadFrequency.UI
 
         readonly Row[] m_Rows = new Row[GameConstants.MaxPlayers];
         TextMeshProUGUI m_Info;
+        GameObject m_CodeCard;
+        TextMeshProUGUI m_CodeText;
+        Button m_CopyButton;
         TextMeshProUGUI m_StatusLine;
         TextMeshProUGUI m_CharName;
         TextMeshProUGUI m_CharRole;
@@ -118,12 +121,18 @@ namespace DeadFrequency.UI
             var connection = ConnectionManager.Instance;
             bool isDedicatedView = net != null && net.IsServer && !net.IsHost;
 
-            m_Info.text = connection == null ? string.Empty : connection.Role switch
-            {
-                NetworkRole.Host => $"HOSTING ON PORT {connection.LastPort}  ·  Friends join with your IP address",
-                NetworkRole.Server => $"DEDICATED SERVER ON PORT {connection.LastPort}",
-                _ => $"CONNECTED TO {connection.LastAddress}:{connection.LastPort}",
-            };
+            string code = connection != null ? connection.JoinCode : null;
+            bool online = !string.IsNullOrEmpty(code);
+            m_CodeCard.SetActive(online);
+            if (online) m_CodeText.text = code;
+            m_Info.text = connection == null ? string.Empty : online
+                ? (connection.Role == NetworkRole.Host ? "ONLINE ROOM  ·  Share the join code with your friends" : "ONLINE ROOM  ·  Invite more friends with the same code")
+                : connection.Role switch
+                {
+                    NetworkRole.Host => $"HOSTING ON PORT {connection.LastPort}  ·  Friends join with your IP address",
+                    NetworkRole.Server => $"DEDICATED SERVER ON PORT {connection.LastPort}",
+                    _ => $"CONNECTED TO {connection.LastAddress}:{connection.LastPort}",
+                };
 
             int count = m_Lobby != null ? m_Lobby.Players.Count : 0;
             for (int i = 0; i < m_Rows.Length; i++)
@@ -189,6 +198,23 @@ namespace DeadFrequency.UI
             UIFactory.Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(140f, -70f), new Vector2(900f, 90f), new Vector2(0f, 1f));
             m_Info = UIFactory.Text(canvas, string.Empty, 22, GameColors.TextDim);
             UIFactory.Place(m_Info.rectTransform, new Vector2(0f, 1f), new Vector2(144f, -160f), new Vector2(1200f, 36f), new Vector2(0f, 1f));
+
+            // Online rooms: the join code, big and copyable (paste it into a chat).
+            var codeCard = UIFactory.Panel(canvas, "JoinCode", new Color(0.08f, 0.085f, 0.095f, 0.95f));
+            m_CodeCard = codeCard.gameObject;
+            UIFactory.Place(codeCard.rectTransform, new Vector2(1f, 1f), new Vector2(-144f, -48f), new Vector2(470f, 140f), new Vector2(1f, 1f));
+            var label = UIFactory.Label(codeCard.transform, "JOIN CODE");
+            UIFactory.Place(label.rectTransform, new Vector2(0f, 1f), new Vector2(28f, -18f), new Vector2(300f, 26f), new Vector2(0f, 1f));
+            m_CodeText = UIFactory.Text(codeCard.transform, string.Empty, 60, GameColors.Accent, TextAlignmentOptions.Left, FontStyles.Bold);
+            m_CodeText.characterSpacing = 12f;
+            UIFactory.Place(m_CodeText.rectTransform, new Vector2(0f, 0f), new Vector2(26f, 14f), new Vector2(300f, 80f), new Vector2(0f, 0f));
+            m_CopyButton = UIFactory.Button(codeCard.transform, "COPY", () =>
+            {
+                GUIUtility.systemCopyBuffer = m_CodeText.text;
+                UIFactory.SetButtonLabel(m_CopyButton, "COPIED");
+            }, null, 20);
+            UIFactory.Place((RectTransform)m_CopyButton.transform, new Vector2(1f, 0.5f), new Vector2(-22f, -8f), new Vector2(120f, 56f), new Vector2(1f, 0.5f));
+            m_CodeCard.SetActive(false);
 
             // Player list.
             var list = UIFactory.Panel(canvas, "PlayerList", GameColors.Panel);

@@ -112,7 +112,10 @@ SOUND / MUSIC buttons in the main menu and the Esc menu cycle HIGH / LOW / OFF.
 - **Performance:** 60 fps by default (Battery saver: 30), "High graphics" toggles shadows and full-resolution rendering,
   and a phone hosting the match spawns 30% fewer zombies.
 - **Preview on PC:** run the Windows build with `-mobile` to get the phone layout and touch controls (mouse works).
-- **Online play:** for now, phones connect by IP on the same Wi-Fi. Join codes over Unity Relay are the next step.
+- **Online play:** HOST ONLINE creates a Unity Relay room and shows a 6-character join code (with a COPY button) in
+  the lobby; friends type it into JOIN CODE. Works on mobile data and behind home routers, no IPs or port forwarding.
+  Players sign in anonymously (Unity Authentication). LAN HOST / IP join and the dedicated server still work as before.
+  Test flags: `-hostonline`, `-joincode <code>`.
 
 ## Art
 

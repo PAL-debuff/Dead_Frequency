@@ -18,6 +18,7 @@ namespace DeadFrequency.UI
 
         TMP_InputField m_Name;
         TMP_InputField m_Address;
+        TMP_InputField m_Code;
         TMP_InputField m_Port;
         TextMeshProUGUI m_Status;
         GameObject m_ConnectingOverlay;
@@ -58,7 +59,14 @@ namespace DeadFrequency.UI
             if (!string.IsNullOrEmpty(name)) m_Name.text = name;
 
             string joinAddress = CommandLineArgs.Get("-join", null);
-            if (CommandLineArgs.Has("-host")) Host();
+            string joinCode = CommandLineArgs.Get("-joincode", null);
+            if (CommandLineArgs.Has("-hostonline")) Host();
+            else if (!string.IsNullOrEmpty(joinCode))
+            {
+                m_Code.text = joinCode;
+                Join();
+            }
+            else if (CommandLineArgs.Has("-host")) HostLan();
             else if (!string.IsNullOrEmpty(joinAddress))
             {
                 m_Address.text = joinAddress;
@@ -73,7 +81,16 @@ namespace DeadFrequency.UI
 
         // ------------------------------------------------------------------ actions
 
+        /// <summary>Online room through Unity Relay (works anywhere with internet; friends use the join code).</summary>
         void Host()
+        {
+            SavePrefs();
+            ShowConnecting("CREATING ONLINE ROOM...");
+            m_Connection.StartHostOnline(m_Name.text);
+        }
+
+        /// <summary>Classic host on this machine's IP and port (same network, or a forwarded port).</summary>
+        void HostLan()
         {
             if (!TryReadPort(out ushort port)) return;
             SavePrefs();
@@ -82,6 +99,20 @@ namespace DeadFrequency.UI
 
         void Join()
         {
+            string code = Network.RelayConnector.NormalizeCode(m_Code.text);
+            if (code.Length > 0)
+            {
+                if (code.Length != 6)
+                {
+                    SetStatus("Join codes are 6 letters and numbers, e.g. K7Q2ZP.", true);
+                    return;
+                }
+                SavePrefs();
+                ShowConnecting($"JOINING ROOM {code}...");
+                m_Connection.StartClientOnline(m_Name.text, code);
+                return;
+            }
+
             if (!TryReadPort(out ushort port)) return;
             string address = m_Address.text.Trim();
             if (address == "localhost") address = GameConstants.DefaultAddress;
@@ -105,7 +136,7 @@ namespace DeadFrequency.UI
         void Reconnect()
         {
             m_Popup.SetActive(false);
-            ShowConnecting($"RECONNECTING TO {m_Connection.LastAddress}:{m_Connection.LastPort}...");
+            ShowConnecting($"RECONNECTING TO {m_Connection.LastDestination.ToUpperInvariant()}...");
             m_Connection.Reconnect();
         }
 
@@ -219,9 +250,19 @@ namespace DeadFrequency.UI
             var row = UIFactory.Rect("AddressRow", column);
             UIFactory.Size(row, 86f);
             UIFactory.Horizontal(row, 14f).childForceExpandWidth = true;
+            var codeColumn = UIFactory.Rect("Code", row);
+            UIFactory.Vertical(codeColumn, 6f);
+            UIFactory.Size(codeColumn, -1f, -1f, 2f);
+            UIFactory.Label(codeColumn, "JOIN CODE");
+            m_Code = UIFactory.InputField(codeColumn, "ABC123", string.Empty, TMP_InputField.ContentType.Alphanumeric, 6);
+            m_Code.onValueChanged.AddListener(v =>
+            {
+                string upper = v.ToUpperInvariant();
+                if (upper != v) m_Code.SetTextWithoutNotify(upper);
+            });
             var ipColumn = UIFactory.Rect("IP", row);
             UIFactory.Vertical(ipColumn, 6f);
-            UIFactory.Size(ipColumn, -1f, -1f, 3f);
+            UIFactory.Size(ipColumn, -1f, -1f, 2.4f);
             UIFactory.Label(ipColumn, "SERVER IP");
             m_Address = UIFactory.InputField(ipColumn, GameConstants.DefaultAddress, PlayerPrefs.GetString(PrefAddress, GameConstants.DefaultAddress));
             var portColumn = UIFactory.Rect("Port", row);
@@ -232,18 +273,17 @@ namespace DeadFrequency.UI
                 PlayerPrefs.GetString(PrefPort, GameConstants.DefaultPort.ToString()), TMP_InputField.ContentType.IntegerNumber, 5);
 
             UIFactory.Size(UIFactory.Rect("Spacer", column), 10f);
-            UIFactory.Button(column, "HOST GAME", Host, GameColors.AccentDark);
+            UIFactory.Button(column, "HOST ONLINE", Host, GameColors.AccentDark);
             UIFactory.Button(column, "JOIN GAME", Join);
             var small = UIFactory.Rect("SmallRow", column);
             UIFactory.Size(small, 62f);
             UIFactory.Horizontal(small, 12f).childForceExpandWidth = true;
-            if (!PlatformInfo.IsMobile) UIFactory.Button(small, "SERVER", Server, null, 22); // a phone can't host a dedicated server
-            UIFactory.Button(small, "SETTINGS", () => m_Settings.Open(), null, 22);
-            UIFactory.Button(small, "QUIT", Quit, null, 22);
+            UIFactory.Button(small, "LAN HOST", HostLan, null, 20);
+            if (!PlatformInfo.IsMobile) UIFactory.Button(small, "SERVER", Server, null, 20); // a phone can't host a dedicated server
+            UIFactory.Button(small, "SETTINGS", () => m_Settings.Open(), null, 20);
+            UIFactory.Button(small, "QUIT", Quit, null, 20);
 
-            m_Status = UIFactory.Text(column, PlatformInfo.IsMobile
-                ? "Host on this phone, or Join a host's IP on the same Wi-Fi."
-                : "Host to play on this PC, or Join a host's IP address.", 19, GameColors.TextDim);
+            m_Status = UIFactory.Text(column, "Host online and share the code, or type a friend's code to join. (LAN: join by IP.)", 19, GameColors.TextDim);
             UIFactory.Size(m_Status, 52f);
 
             var version = UIFactory.Text(canvas, $"v{GameConstants.GameVersion}  ·  Unity Netcode for GameObjects", 17, GameColors.TextDim, TextAlignmentOptions.BottomRight);
