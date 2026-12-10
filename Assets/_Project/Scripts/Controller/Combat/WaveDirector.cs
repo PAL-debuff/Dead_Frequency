@@ -66,7 +66,9 @@ namespace DeadFrequency.Controller.Combat
 
             // Gentle start, steep finish: survivor games ramp up as the player's build gets stronger.
             float curve = Mathf.Pow(progress, 1.4f);
-            int maxAlive = Mathf.Min(m_HardCap, Mathf.RoundToInt(Mathf.Lerp(12f, 130f, curve) * Mathf.Min(playerScale, 1.8f)));
+            // A phone hosting the match runs every zombie's AI and physics: keep the horde smaller there.
+            float deviceScale = Core.PlatformInfo.IsMobileDevice ? 0.7f : 1f;
+            int maxAlive = Mathf.Min(m_HardCap, Mathf.RoundToInt(Mathf.Lerp(12f, 130f, curve) * Mathf.Min(playerScale, 1.8f) * deviceScale));
             float perSecond = Mathf.Lerp(0.5f, 5.5f, curve) * playerScale;
 
             m_SpawnBudget = Mathf.Min(m_SpawnBudget + perSecond * Time.deltaTime, 6f);

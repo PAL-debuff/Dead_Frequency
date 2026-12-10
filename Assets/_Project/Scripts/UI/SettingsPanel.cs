@@ -46,13 +46,13 @@ namespace DeadFrequency.UI
 
         void Build(Transform host)
         {
-            var card = UIFactory.Modal(host, "SettingsModal", new Vector2(760f, 720f), out m_Root);
+            var card = UIFactory.Modal(host, "SettingsModal", new Vector2(760f, PlatformInfo.IsMobile ? 780f : 720f), out m_Root);
             UIFactory.Vertical(card, 10f, new RectOffset(56, 56, 52, 40));
 
             var title = UIFactory.Text(card, "SETTINGS", 46, GameColors.Text, TextAlignmentOptions.Left, FontStyles.Bold);
             title.characterSpacing = 8f;
             UIFactory.Size(title, 64f);
-            var hint = UIFactory.Text(card, "Changes apply instantly and are saved on this PC.", 19, GameColors.TextDim);
+            var hint = UIFactory.Text(card, "Changes apply instantly and are saved on this device.", 19, GameColors.TextDim);
             UIFactory.Size(hint, 34f);
 
             UIFactory.Size(UIFactory.Rect("Spacer", card), 10f);
@@ -67,7 +67,12 @@ namespace DeadFrequency.UI
 
             UIFactory.Size(UIFactory.Rect("Spacer", card), 14f);
             UIFactory.Section(card, "DISPLAY");
-            UIFactory.Switch(card, "Fullscreen", GameSettings.Fullscreen, on => GameSettings.Fullscreen = on);
+            if (PlatformInfo.IsMobile)
+            {
+                UIFactory.Switch(card, "High graphics", GameSettings.HighGraphics, on => { GameSettings.HighGraphics = on; View.MobileQuality.Apply(); });
+                UIFactory.Switch(card, "Battery saver (30 FPS)", GameSettings.BatterySaver, on => { GameSettings.BatterySaver = on; View.MobileQuality.Apply(); });
+            }
+            else UIFactory.Switch(card, "Fullscreen", GameSettings.Fullscreen, on => GameSettings.Fullscreen = on);
             UIFactory.Switch(card, "Screen shake", GameSettings.ScreenShake, on => GameSettings.ScreenShake = on);
 
             UIFactory.Size(UIFactory.Rect("Spacer", card), 18f);
