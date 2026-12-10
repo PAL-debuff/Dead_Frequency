@@ -27,8 +27,8 @@ namespace DeadFrequency.UI
             canvas.sortingOrder = sortingOrder;
             var scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = ReferenceResolution;
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.referenceResolution = PlatformInfo.IsMobile ? new Vector2(1600f, 900f) : ReferenceResolution;
+            scaler.matchWidthOrHeight = PlatformInfo.IsMobile ? 1f : 0.5f; // phones are wide and short: fit the height
             return canvas;
         }
 

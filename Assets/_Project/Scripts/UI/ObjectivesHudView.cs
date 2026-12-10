@@ -118,16 +118,16 @@ namespace DeadFrequency.UI
             {
                 var def = GameDatabase.Instance.GetItem(held);
                 string heavy = def != null && def.IsHeavy && local.Character != CharacterId.Firefighter ? "  <color=#E5413A>(heavy)</color>" : string.Empty;
-                m_Carrying.text = $"CARRYING  <color=#{GameColors.ToHex(def != null ? def.Color : Color.white)}>{def?.DisplayName}</color>{heavy}   <color=#9A968F>[Q] drop</color>";
+                m_Carrying.text = $"CARRYING  <color=#{GameColors.ToHex(def != null ? def.Color : Color.white)}>{def?.DisplayName}</color>{heavy}   <color=#9A968F>[{ControlHints.Drop}] drop</color>";
             }
             else m_Carrying.text = string.Empty;
 
             m_Builder.Clear();
-            if (local.FocusPrompt != null) m_Builder.Append("<color=#FF7A1A>[E]</color> ").Append(local.FocusPrompt);
+            if (local.FocusPrompt != null) m_Builder.Append("<color=#FF7A1A>[").Append(ControlHints.Interact).Append("]</color> ").Append(local.FocusPrompt);
             if (local.FocusHoldPrompt != null)
             {
                 if (m_Builder.Length > 0) m_Builder.Append("     ");
-                m_Builder.Append("<color=#FF7A1A>[F]</color> ").Append(local.FocusHoldPrompt.Replace("Hold F to ", "Hold to "));
+                m_Builder.Append("<color=#FF7A1A>[").Append(ControlHints.Use).Append("]</color> ").Append(local.FocusHoldPrompt.Replace("Hold F to ", "Hold to "));
             }
             m_Prompt.text = m_Builder.ToString();
 
@@ -187,7 +187,7 @@ namespace DeadFrequency.UI
                     Enqueue($"{NameForColor(argument)} is back on their feet!", GameColors.Success);
                     break;
                 case ToastType.PlayerDowned:
-                    Enqueue($"{NameForColor(argument)} is DOWN! Hold F nearby to revive.", GameColors.Danger);
+                    Enqueue($"{NameForColor(argument)} is DOWN! Hold {ControlHints.Use} nearby to revive.", GameColors.Danger);
                     break;
             }
         }
@@ -204,7 +204,7 @@ namespace DeadFrequency.UI
             string text = result switch
             {
                 InteractResult.WrongItem => "That's not what this needs.",
-                InteractResult.HandsFull => "Your hands are full. [Q] to drop.",
+                InteractResult.HandsFull => $"Your hands are full. [{ControlHints.Drop}] to drop.",
                 InteractResult.TooFar => "Too far away.",
                 InteractResult.NotNeeded => "No request here right now.",
                 _ => "Too slow - someone else got it!",
@@ -224,7 +224,7 @@ namespace DeadFrequency.UI
             var root = m_Root.transform;
 
             var panel = UIFactory.Panel(root, "OrderBoard", new Color(0f, 0f, 0f, 0.5f));
-            UIFactory.Place(panel.rectTransform, new Vector2(1f, 1f), new Vector2(-24f, -90f), new Vector2(430f, 380f), new Vector2(1f, 1f));
+            UIFactory.Place(panel.rectTransform, new Vector2(1f, 1f), new Vector2(-24f, -90f), new Vector2(430f, PlatformInfo.IsMobile ? 300f : 380f), new Vector2(1f, 1f)); // phones: clear of the action buttons
             m_Orders = UIFactory.Text(panel.transform, string.Empty, 21, GameColors.Text, TextAlignmentOptions.TopLeft);
             UIFactory.Stretch(m_Orders.rectTransform, 16f);
 

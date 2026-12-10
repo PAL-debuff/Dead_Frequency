@@ -237,11 +237,13 @@ namespace DeadFrequency.UI
             var small = UIFactory.Rect("SmallRow", column);
             UIFactory.Size(small, 62f);
             UIFactory.Horizontal(small, 12f).childForceExpandWidth = true;
-            UIFactory.Button(small, "SERVER", Server, null, 22);
+            if (!PlatformInfo.IsMobile) UIFactory.Button(small, "SERVER", Server, null, 22); // a phone can't host a dedicated server
             UIFactory.Button(small, "SETTINGS", () => m_Settings.Open(), null, 22);
             UIFactory.Button(small, "QUIT", Quit, null, 22);
 
-            m_Status = UIFactory.Text(column, "Host to play on this PC, or Join a host's IP address.", 19, GameColors.TextDim);
+            m_Status = UIFactory.Text(column, PlatformInfo.IsMobile
+                ? "Host on this phone, or Join a host's IP on the same Wi-Fi."
+                : "Host to play on this PC, or Join a host's IP address.", 19, GameColors.TextDim);
             UIFactory.Size(m_Status, 52f);
 
             var version = UIFactory.Text(canvas, $"v{GameConstants.GameVersion}  ·  Unity Netcode for GameObjects", 17, GameColors.TextDim, TextAlignmentOptions.BottomRight);
@@ -271,7 +273,9 @@ namespace DeadFrequency.UI
                 "<color=#FF7A1A>04</color>  Send 3 signals, then hold the helipad.",
                 19, GameColors.Text);
             UIFactory.Size(body, 200f);
-            var controls = UIFactory.Text(card.transform, "WASD move  ·  SPACE dash  ·  E interact  ·  F craft  ·  Q drop", 16, GameColors.TextDim, TextAlignmentOptions.Left, FontStyles.Italic);
+            var controls = UIFactory.Text(card.transform, PlatformInfo.IsMobile
+                ? "Left thumb: move  ·  DASH  ·  GRAB pick up / deliver  ·  HOLD craft / revive  ·  DROP"
+                : "WASD move  ·  SPACE dash  ·  E interact  ·  F craft  ·  Q drop", 16, GameColors.TextDim, TextAlignmentOptions.Left, FontStyles.Italic);
             UIFactory.Size(controls, 30f);
         }
 

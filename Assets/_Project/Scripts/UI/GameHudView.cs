@@ -209,9 +209,11 @@ namespace DeadFrequency.UI
             UIFactory.Place(m_Ping.rectTransform, new Vector2(1f, 1f), new Vector2(-28f, -24f), new Vector2(300f, 30f), new Vector2(1f, 1f));
 
             m_DashText = UIFactory.Text(canvas, string.Empty, 24, GameColors.Text, TextAlignmentOptions.BottomLeft, FontStyles.Bold);
+            m_DashText.gameObject.SetActive(!PlatformInfo.IsMobile); // phones show the cooldown on the DASH button
             UIFactory.Place(m_DashText.rectTransform, new Vector2(0.5f, 0f), new Vector2(300f, 38f), new Vector2(300f, 36f), new Vector2(0f, 0f));
 
             var hint = UIFactory.Text(canvas, "ESC menu  ·  F1 network stats", 16, GameColors.TextDim, TextAlignmentOptions.BottomRight);
+            hint.gameObject.SetActive(!PlatformInfo.IsMobile);
             UIFactory.Place(hint.rectTransform, new Vector2(1f, 0f), new Vector2(-28f, 24f), new Vector2(500f, 24f), new Vector2(1f, 0f));
 
             // Debug overlay.
@@ -252,6 +254,15 @@ namespace DeadFrequency.UI
 
             // Settings returns to the pause menu when closed.
             m_Settings = SettingsPanel.Create(canvas, () => m_PauseMenu.SetActive(true));
+
+            if (PlatformInfo.IsMobile)
+            {
+                // No Esc key on a phone (Android's back button still maps to it): a pause button by the timer.
+                var pause = UIFactory.Button(canvas, "II", () => m_PauseMenu.SetActive(!m_PauseMenu.activeSelf), new Color(0.09f, 0.1f, 0.11f, 0.85f), 30);
+                UIFactory.Place((RectTransform)pause.transform, new Vector2(0.5f, 1f), new Vector2(-200f, -30f), new Vector2(84f, 84f), new Vector2(0.5f, 1f));
+                pause.transform.SetSiblingIndex(m_PauseMenu.transform.GetSiblingIndex()); // stays under the menu itself
+                TouchControlsView.Create(m_PauseMenu);
+            }
         }
     }
 }

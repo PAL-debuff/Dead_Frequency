@@ -274,7 +274,12 @@ namespace DeadFrequency.UI
             UIFactory.Stretch(m_HealthText.rectTransform);
 
             m_LoadoutText = UIFactory.Text(root, string.Empty, 20, GameColors.Text, TextAlignmentOptions.BottomLeft);
-            UIFactory.Place(m_LoadoutText.rectTransform, new Vector2(0f, 0f), new Vector2(32f, 72f), new Vector2(620f, 64f), new Vector2(0f, 0f));
+            if (PlatformInfo.IsMobile)
+            {
+                m_LoadoutText.alignment = TextAlignmentOptions.TopLeft;
+                UIFactory.Place(m_LoadoutText.rectTransform, new Vector2(0f, 1f), new Vector2(28f, -230f), new Vector2(620f, 64f), new Vector2(0f, 1f));
+            }
+            else UIFactory.Place(m_LoadoutText.rectTransform, new Vector2(0f, 0f), new Vector2(32f, 72f), new Vector2(620f, 64f), new Vector2(0f, 0f));
 
             // Teammates (top-left, under the level).
             for (int i = 0; i < m_Team.Length; i++)
