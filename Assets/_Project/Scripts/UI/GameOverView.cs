@@ -152,6 +152,7 @@ namespace DeadFrequency.UI
 
             var column = UIFactory.Rect("Column", dim.transform);
             UIFactory.Place(column, new Vector2(0.5f, 0.5f), new Vector2(0f, 10f), new Vector2(1180f, 960f));
+            if (PlatformInfo.IsMobile) column.localScale = Vector3.one * 0.88f; // phone canvas is 900 units tall
             UIFactory.Vertical(column, 14f, null, TextAnchor.UpperCenter);
 
             m_Kicker = UIFactory.Text(column, string.Empty, 20, GameColors.Success, TextAlignmentOptions.Center, FontStyles.Bold);

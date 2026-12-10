@@ -125,7 +125,7 @@ namespace DeadFrequency.UI
             bool online = !string.IsNullOrEmpty(code);
             m_CodeCard.SetActive(online);
             if (online) m_CodeText.text = code;
-            m_Info.text = connection == null ? string.Empty : online
+            m_Info.text = connection == null ? string.Empty : connection.SoloMode ? "SOLO GAME  ·  Pick a survivor and start when ready" : online
                 ? (connection.Role == NetworkRole.Host ? "ONLINE ROOM  ·  Share the join code with your friends" : "ONLINE ROOM  ·  Invite more friends with the same code")
                 : connection.Role switch
                 {
@@ -218,7 +218,10 @@ namespace DeadFrequency.UI
 
             // Player list.
             var list = UIFactory.Panel(canvas, "PlayerList", GameColors.Panel);
-            UIFactory.Place(list.rectTransform, new Vector2(0f, 0.5f), new Vector2(140f, 0f), new Vector2(900f, 520f), new Vector2(0f, 0.5f));
+            // Phones use a 1600-wide canvas (16:9), so both panels shrink to fit side by side.
+            bool phone = PlatformInfo.IsMobile;
+            float listWidth = phone ? 780f : 900f, cardWidth = phone ? 560f : 620f;
+            UIFactory.Place(list.rectTransform, new Vector2(0f, 0.5f), new Vector2(phone ? 100f : 140f, 0f), new Vector2(listWidth, 520f), new Vector2(0f, 0.5f));
             UIFactory.Vertical(list, 12f, new RectOffset(28, 28, 28, 28));
             var listTitle = UIFactory.Label(list.transform, "SURVIVORS");
             UIFactory.Size(listTitle, 30f);
@@ -227,7 +230,7 @@ namespace DeadFrequency.UI
             // Character card.
             var card = UIFactory.Panel(canvas, "CharacterCard", GameColors.Panel);
             m_CharacterCard = card.gameObject;
-            UIFactory.Place(card.rectTransform, new Vector2(1f, 0.5f), new Vector2(-140f, 0f), new Vector2(620f, 520f), new Vector2(1f, 0.5f));
+            UIFactory.Place(card.rectTransform, new Vector2(1f, 0.5f), new Vector2(phone ? -100f : -140f, 0f), new Vector2(cardWidth, 520f), new Vector2(1f, 0.5f));
             UIFactory.Vertical(card, 12f, new RectOffset(32, 32, 28, 28));
             UIFactory.Size(UIFactory.Label(card.transform, "YOUR SURVIVOR"), 30f);
 

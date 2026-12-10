@@ -18,6 +18,8 @@ namespace DeadFrequency.Core
 
         /// <summary>How long the server keeps a disconnected player's progress for reconnection.</summary>
         public const float ReconnectGraceSeconds = 90f;
+        /// <summary>Solo games listen on loopback only, on their own port so they never clash with a LAN host.</summary>
+        public const ushort SoloPort = 7790;
 
         public const int MaxPlayerNameLength = 16;
 

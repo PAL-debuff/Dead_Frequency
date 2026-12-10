@@ -200,6 +200,7 @@ namespace DeadFrequency.Controller.Player
         [Rpc(SendTo.NotServer, Delivery = RpcDelivery.Unreliable)]
         void ReceiveStateRpc(PlayerNetState state)
         {
+            if (IsOwner) NetDebug.LastServerStateTime = Time.realtimeSinceStartup;
             if (state.ServerTick < m_LatestServerTick) return; // arrived out of order
             m_LatestServerTick = state.ServerTick;
 

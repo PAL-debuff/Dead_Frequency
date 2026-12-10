@@ -28,6 +28,7 @@ namespace DeadFrequency.UI
         Button m_ReconnectButton;
         ConnectionManager m_Connection;
         SettingsPanel m_Settings;
+        HowToPlayPanel m_Guide;
 
         void Start()
         {
@@ -39,12 +40,20 @@ namespace DeadFrequency.UI
 
             if (!string.IsNullOrEmpty(ConnectionManager.PendingMenuMessage))
             {
-                ShowPopup(ConnectionManager.PendingMenuMessage, ConnectionManager.PendingCanReconnect);
+                bool autoRejoin = ConnectionManager.PendingAutoReconnect && ConnectionManager.PendingCanReconnect;
+                if (!autoRejoin) ShowPopup(ConnectionManager.PendingMenuMessage, ConnectionManager.PendingCanReconnect);
                 ConnectionManager.PendingMenuMessage = null;
                 ConnectionManager.PendingCanReconnect = false;
+                ConnectionManager.PendingAutoReconnect = false;
+                if (autoRejoin) Reconnect(); // back from the background: rejoin straight away
             }
 
             AutoConnectFromCommandLine();
+
+            // First launch on this device (and not an automated test run): show the guide.
+            bool scripted = CommandLineArgs.Has("-menushot") || CommandLineArgs.Has("-solo") || Network.NetDebug.BotInput || CommandLineArgs.Has("-host") || CommandLineArgs.Has("-hostonline")
+                            || !string.IsNullOrEmpty(CommandLineArgs.Get("-join", null)) || !string.IsNullOrEmpty(CommandLineArgs.Get("-joincode", null));
+            if (!scripted && HowToPlayPanel.FirstLaunch) m_Guide.Open();
         }
 
         static bool s_AutoConnectDone;
@@ -60,7 +69,8 @@ namespace DeadFrequency.UI
 
             string joinAddress = CommandLineArgs.Get("-join", null);
             string joinCode = CommandLineArgs.Get("-joincode", null);
-            if (CommandLineArgs.Has("-hostonline")) Host();
+            if (CommandLineArgs.Has("-solo")) Solo();
+            else if (CommandLineArgs.Has("-hostonline")) Host();
             else if (!string.IsNullOrEmpty(joinCode))
             {
                 m_Code.text = joinCode;
@@ -124,6 +134,13 @@ namespace DeadFrequency.UI
             SavePrefs();
             ShowConnecting($"CONNECTING TO {address}:{port}...");
             m_Connection.StartClient(m_Name.text, address, port);
+        }
+
+        /// <summary>Offline single player on this device (no internet needed).</summary>
+        void Solo()
+        {
+            SavePrefs();
+            m_Connection.StartSolo(m_Name.text);
         }
 
         void Server()
@@ -274,16 +291,25 @@ namespace DeadFrequency.UI
 
             UIFactory.Size(UIFactory.Rect("Spacer", column), 10f);
             UIFactory.Button(column, "HOST ONLINE", Host, GameColors.AccentDark);
-            UIFactory.Button(column, "JOIN GAME", Join);
+            var playRow = UIFactory.Rect("PlayRow", column);
+            UIFactory.Size(playRow, 62f);
+            UIFactory.Horizontal(playRow, 12f).childForceExpandWidth = true;
+            UIFactory.Button(playRow, "JOIN GAME", Join);
+            UIFactory.Button(playRow, "SOLO", Solo);
             var small = UIFactory.Rect("SmallRow", column);
-            UIFactory.Size(small, 62f);
+            UIFactory.Size(small, 54f);
             UIFactory.Horizontal(small, 12f).childForceExpandWidth = true;
-            UIFactory.Button(small, "LAN HOST", HostLan, null, 20);
-            if (!PlatformInfo.IsMobile) UIFactory.Button(small, "SERVER", Server, null, 20); // a phone can't host a dedicated server
-            UIFactory.Button(small, "SETTINGS", () => m_Settings.Open(), null, 20);
-            UIFactory.Button(small, "QUIT", Quit, null, 20);
+            UIFactory.Button(small, "LAN HOST", HostLan, null, 19);
+            if (!PlatformInfo.IsMobile) UIFactory.Button(small, "SERVER", Server, null, 19); // a phone can't host a dedicated server
+            UIFactory.Button(small, "QUIT", Quit, null, 19);
 
-            m_Status = UIFactory.Text(column, "Host online and share the code, or type a friend's code to join. (LAN: join by IP.)", 19, GameColors.TextDim);
+            // Help and settings: always reachable in the top-right corner.
+            var guideButton = UIFactory.Button(canvas, "HOW TO PLAY", () => m_Guide.Open(), new Color(0.09f, 0.1f, 0.11f, 0.85f), 19);
+            UIFactory.Place((RectTransform)guideButton.transform, new Vector2(1f, 1f), new Vector2(-270f, -40f), new Vector2(220f, 54f), new Vector2(1f, 1f));
+            var settingsButton = UIFactory.Button(canvas, "SETTINGS", () => m_Settings.Open(), new Color(0.09f, 0.1f, 0.11f, 0.85f), 19);
+            UIFactory.Place((RectTransform)settingsButton.transform, new Vector2(1f, 1f), new Vector2(-40f, -40f), new Vector2(210f, 54f), new Vector2(1f, 1f));
+
+            m_Status = UIFactory.Text(column, "Host online and share the code, type a friend's code to join, or play SOLO offline.", 19, GameColors.TextDim);
             UIFactory.Size(m_Status, 52f);
 
             var version = UIFactory.Text(canvas, $"v{GameConstants.GameVersion}  ·  Unity Netcode for GameObjects", 17, GameColors.TextDim, TextAlignmentOptions.BottomRight);
@@ -293,6 +319,7 @@ namespace DeadFrequency.UI
             BuildConnectingOverlay(canvas);
             BuildPopup(canvas);
             m_Settings = SettingsPanel.Create(canvas);
+            m_Guide = HowToPlayPanel.Create(canvas);
         }
 
         static void BuildBriefing(Transform canvas)

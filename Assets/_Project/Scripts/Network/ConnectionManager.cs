@@ -25,6 +25,8 @@ namespace DeadFrequency.Network
         /// <summary>Message the main menu shows after we return to it (disconnect reason, rejection...).</summary>
         public static string PendingMenuMessage;
         public static bool PendingCanReconnect;
+        /// <summary>The phone came back from the background and found itself disconnected: rejoin without asking.</summary>
+        public static bool PendingAutoReconnect;
 
         /// <summary>Identifies this game instance across reconnects. Unique per process.</summary>
         public static string LocalPlayerToken { get; } = Guid.NewGuid().ToString("N");
@@ -53,6 +55,32 @@ namespace DeadFrequency.Network
         public ushort LastPort => s_LastPort;
         /// <summary>Relay join code of the current online room (host and clients), or null for IP sessions.</summary>
         public string JoinCode { get; private set; }
+        /// <summary>Offline single-player game: only this device can join.</summary>
+        public bool SoloMode { get; private set; }
+
+        float m_ResumedAt = -100f;
+
+        void OnApplicationPause(bool paused)
+        {
+            if (!paused) m_ResumedAt = Time.realtimeSinceStartup;
+        }
+
+        /// <summary>Offline single player: hosts on this device only (no internet needed, nobody else can join).</summary>
+        public bool StartSolo(string playerName)
+        {
+            Prepare(playerName, GameConstants.DefaultAddress, GameConstants.SoloPort);
+            SoloMode = true;
+            m_Transport.SetConnectionData(GameConstants.DefaultAddress, GameConstants.SoloPort, GameConstants.DefaultAddress);
+            if (!Net.StartHost())
+            {
+                FailToMenu("Could not start a solo game.");
+                return false;
+            }
+            Role = NetworkRole.Host;
+            SetStatus(ConnectionStatus.Connected);
+            LoadNetworkScene(GameConstants.Scenes.Lobby);
+            return true;
+        }
 
         UnityTransport m_Transport;
         bool m_LeavingIntentionally;
@@ -304,6 +332,7 @@ namespace DeadFrequency.Network
             s_LastPort = port;
             s_LastJoinCode = null; // set again by StartClientOnline
             JoinCode = null;
+            SoloMode = false;
             m_LeavingIntentionally = false;
             m_WasConnected = false;
             MatchInProgress = false;
@@ -335,6 +364,7 @@ namespace DeadFrequency.Network
 
         void ReturnToMenu()
         {
+            Time.timeScale = 1f; // never leave a solo pause behind
             SetStatus(ConnectionStatus.Offline);
             Role = NetworkRole.None;
             // The MainMenu scene contains a fresh NetworkManager; destroy this one so there is only ever one.
@@ -366,6 +396,12 @@ namespace DeadFrequency.Network
         {
             response.CreatePlayerObject = false; // players are spawned by GameFlowController in the Game scene
             response.Pending = false;
+
+            if (SoloMode && request.ClientNetworkId != NetworkManager.ServerClientId)
+            {
+                Reject(response, "This is a solo game.");
+                return;
+            }
 
             if (!ConnectionPayload.TryParse(request.Payload, out var payload))
             {
@@ -415,7 +451,7 @@ namespace DeadFrequency.Network
         {
             name = string.IsNullOrWhiteSpace(name) ? "Survivor" : name.Trim();
             if (name.Length > GameConstants.MaxPlayerNameLength) name = name.Substring(0, GameConstants.MaxPlayerNameLength);
-            return name;
+            return NameFilter.Clean(name); // names are shown to other players
         }
 
         // ------------------------------------------------------------------ connection events
@@ -463,6 +499,8 @@ namespace DeadFrequency.Network
                     : $"Could not reach {s_LastAddress}:{s_LastPort} (connection timed out).";
 
             bool canReconnect = m_WasConnected && Role == NetworkRole.Client;
+            // Disconnected because the phone was in the background: rejoin as soon as the menu loads.
+            PendingAutoReconnect = canReconnect && Time.realtimeSinceStartup - m_ResumedAt < 15f;
             m_LeavingIntentionally = true;
             PendingMenuMessage = reason;
             PendingCanReconnect = canReconnect;

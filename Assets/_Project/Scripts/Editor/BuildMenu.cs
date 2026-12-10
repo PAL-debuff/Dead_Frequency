@@ -64,6 +64,7 @@ namespace DeadFrequency.EditorTools
         public static bool BuildAndroid(bool development, bool appBundle)
         {
             ConfigureAndroid();
+            if (!ConfigureSigning(development)) return false;
             EditorUserBuildSettings.buildAppBundle = appBundle;
             var options = new BuildPlayerOptions
             {
@@ -75,6 +76,36 @@ namespace DeadFrequency.EditorTools
             };
             Directory.CreateDirectory("Builds/Android");
             return Run(appBundle ? "Android AAB" : "Android APK", options);
+        }
+
+        /// <summary>
+        /// Release builds are signed with the upload keystore. Its location and passwords come from environment
+        /// variables on the developer's machine (DF_KEYSTORE, DF_KEYSTORE_PASS, DF_KEY_ALIAS, DF_KEY_PASS), so they are
+        /// never written into the project or committed. Test builds use Unity's debug key.
+        /// </summary>
+        static bool ConfigureSigning(bool development)
+        {
+            if (development)
+            {
+                PlayerSettings.Android.useCustomKeystore = false;
+                return true;
+            }
+            string keystore = System.Environment.GetEnvironmentVariable("DF_KEYSTORE");
+            string storePass = System.Environment.GetEnvironmentVariable("DF_KEYSTORE_PASS");
+            string alias = System.Environment.GetEnvironmentVariable("DF_KEY_ALIAS");
+            string keyPass = System.Environment.GetEnvironmentVariable("DF_KEY_PASS");
+            if (string.IsNullOrEmpty(keystore) || !File.Exists(keystore) || string.IsNullOrEmpty(storePass) || string.IsNullOrEmpty(alias))
+            {
+                Debug.LogError("[Build] Release builds need the upload keystore. Set DF_KEYSTORE (path to the .keystore file), " +
+                               "DF_KEYSTORE_PASS, DF_KEY_ALIAS and DF_KEY_PASS, then restart Unity. See docs/RELEASE_SIGNING.md.");
+                return false;
+            }
+            PlayerSettings.Android.useCustomKeystore = true;
+            PlayerSettings.Android.keystoreName = keystore;
+            PlayerSettings.Android.keystorePass = storePass;
+            PlayerSettings.Android.keyaliasName = alias;
+            PlayerSettings.Android.keyaliasPass = string.IsNullOrEmpty(keyPass) ? storePass : keyPass;
+            return true;
         }
 
         public static void ConfigureAndroid()

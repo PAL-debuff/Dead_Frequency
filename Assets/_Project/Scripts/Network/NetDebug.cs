@@ -21,6 +21,8 @@ namespace DeadFrequency.Network
         public static bool OverlayVisible;
         /// <summary>Set when the -lag/-jitter/-loss simulator is active, shown in the F1 overlay.</summary>
         public static string SimulatedConditions;
+        /// <summary>Client: real time of the last state update from the server (the host sends one at least every 0.5 s).</summary>
+        public static float LastServerStateTime;
         public static int Corrections;
         public static float LastCorrectionDistance;
 

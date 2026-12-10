@@ -312,13 +312,15 @@ namespace DeadFrequency.UI
         {
             var panel = UIFactory.Rect("UpgradeCards", root);
             m_CardsRoot = panel.gameObject;
-            UIFactory.Place(panel, new Vector2(0.5f, 0f), new Vector2(0f, 110f), new Vector2(1200f, 300f), new Vector2(0.5f, 0f));
+            // Phones: narrower, so the cards sit between the joystick and the action buttons.
+            float cardsWidth = PlatformInfo.IsMobile ? 780f : 1200f;
+            UIFactory.Place(panel, new Vector2(0.5f, 0f), new Vector2(0f, 110f), new Vector2(cardsWidth, 300f), new Vector2(0.5f, 0f));
 
             m_CardsHeader = UIFactory.Text(panel, string.Empty, 30, GameColors.Success, TextAlignmentOptions.Center, FontStyles.Bold);
             UIFactory.Place(m_CardsHeader.rectTransform, new Vector2(0.5f, 1f), Vector2.zero, new Vector2(1200f, 44f), new Vector2(0.5f, 1f));
 
             var row = UIFactory.Rect("Row", panel);
-            UIFactory.Place(row, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(1200f, 240f), new Vector2(0.5f, 0f));
+            UIFactory.Place(row, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(cardsWidth, 240f), new Vector2(0.5f, 0f));
             UIFactory.Horizontal(row, 24f).childForceExpandWidth = true;
 
             for (int i = 0; i < m_Cards.Length; i++)

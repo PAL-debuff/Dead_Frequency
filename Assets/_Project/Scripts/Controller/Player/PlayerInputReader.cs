@@ -87,6 +87,11 @@ namespace DeadFrequency.Controller.Player
         /// <summary>Builds this tick's input frame and clears latched button presses.</summary>
         public PlayerInputFrame Sample(int tick, Vector3 playerPosition)
         {
+            if (Time.timeScale == 0f) // solo pause: stand still, drop queued presses
+            {
+                m_DashQueued = false;
+                return PlayerInputFrame.Create(tick, Vector2.zero, m_LastAim, false);
+            }
             Vector2 move = enabled ? m_Move.ReadValue<Vector2>() : Vector2.zero;
             if (Network.NetDebug.BotInput && enabled)
             {

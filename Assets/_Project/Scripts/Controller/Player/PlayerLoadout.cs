@@ -105,7 +105,7 @@ namespace DeadFrequency.Controller.Player
 
         void Update()
         {
-            if (!IsServer || !IsSpawned) return;
+            if (!IsServer || !IsSpawned || Time.timeScale == 0f) return; // solo pause
             var flow = GameFlowController.Instance;
             if (flow == null || flow.State != GameState.Playing || !m_Health.IsAlive) return;
 

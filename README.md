@@ -116,6 +116,21 @@ SOUND / MUSIC buttons in the main menu and the Esc menu cycle HIGH / LOW / OFF.
   the lobby; friends type it into JOIN CODE. Works on mobile data and behind home routers, no IPs or port forwarding.
   Players sign in anonymously (Unity Authentication). LAN HOST / IP join and the dedicated server still work as before.
   Test flags: `-hostonline`, `-joincode <code>`.
+- **Solo:** SOLO starts an offline game on this device only (loopback, other players rejected). With nobody else in
+  the match the pause menu really pauses: time scale 0, input and weapons stop, and server-time deadlines (match timer,
+  orders, turrets, bleed-out) are shifted by the paused time. The app going to the background pauses solo games too.
+- **Phones switching apps:** clients see "Waiting for host..." when the host goes quiet, and a client that comes back
+  from the background disconnected rejoins automatically (same room code / address, 90 s session grace).
+- **First-launch guide:** four pages (survive, scavenge, deliver & craft, signal & escape) worded for the platform's controls.
+- **Store assets:** *Dead Frequency → Build → Store Art* renders the app icon (1024 + 512) and the 1024x500 feature
+  graphic from the game's models into `Assets/_Project/Art/Store`. Release signing: `docs/RELEASE_SIGNING.md`.
+- **Text:** Noto Sans SC (OFL) is a dynamic fallback font, so Chinese names render. Nicknames are filtered on the server.
+
+## Tests
+
+Edit-mode unit tests in `Assets/_Project/Tests/EditMode` (Window → General → Test Runner): motor determinism (the
+basis of client prediction), input quantisation, the XP curve, join-code normalisation and the nickname filter.
+End-to-end checks use the bot harness (`-bot -autoready -testobjectives -testpause ...`, see `DevTestHarness`).
 
 ## Art
 

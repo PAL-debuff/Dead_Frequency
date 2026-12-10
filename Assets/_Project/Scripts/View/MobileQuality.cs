@@ -22,6 +22,8 @@ namespace DeadFrequency.View
             QualitySettings.vSyncCount = 0;
             Application.targetFrameRate = GameSettings.BatterySaver ? 30 : 60;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            // Up to ~90 animated zombies: two bone influences per vertex is plenty for these low-poly models.
+            QualitySettings.skinWeights = SkinWeights.TwoBones;
 
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
             {

@@ -53,6 +53,7 @@ namespace DeadFrequency.Controller.Player
 
         public override void OnNetworkSpawn()
         {
+            if (IsServer) GameFlowController.ServerDeadlinesShifted += HandleDeadlinesShifted;
             All.Add(this);
             m_Health.OnValueChanged += HandleHealthChanged;
             m_Life.OnValueChanged += HandleLifeChanged;
@@ -66,8 +67,15 @@ namespace DeadFrequency.Controller.Player
             }
         }
 
+        /// <summary>After a solo pause, a downed player's bleed-out timer resumes where it stopped.</summary>
+        void HandleDeadlinesShifted(double delta)
+        {
+            if (m_Life.Value == PlayerLifeState.Downed) m_BleedOutAt.Value += delta;
+        }
+
         public override void OnNetworkDespawn()
         {
+            GameFlowController.ServerDeadlinesShifted -= HandleDeadlinesShifted;
             All.Remove(this);
             m_Health.OnValueChanged -= HandleHealthChanged;
             m_Life.OnValueChanged -= HandleLifeChanged;

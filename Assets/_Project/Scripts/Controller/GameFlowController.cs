@@ -43,7 +43,7 @@ namespace DeadFrequency.Controller
         public float SurvivedSeconds => m_SurvivedSeconds.Value;
 
         public float SecondsRemaining =>
-            IsSpawned ? Mathf.Max(0f, (float)(m_StateEndsAt.Value - NetworkManager.ServerTime.Time)) : 0f;
+            IsSpawned ? Mathf.Max(0f, (float)(m_StateEndsAt.Value - (IsPaused ? m_PausedAt : NetworkManager.ServerTime.Time))) : 0f; // frozen while solo-paused
 
         /// <summary>
         /// Server: difficulty 0..1 from elapsed play time over the full match length, plus a bump during
@@ -82,6 +82,8 @@ namespace DeadFrequency.Controller
 
         public override void OnNetworkDespawn()
         {
+            m_PausedAt = -1;
+            Time.timeScale = 1f;
             m_State.OnValueChanged -= HandleStateChanged;
             if (IsServer && ConnectionManager.Instance != null)
                 ConnectionManager.Instance.ServerPlayerJoined -= HandlePlayerJoined;
@@ -91,6 +93,11 @@ namespace DeadFrequency.Controller
         void Update()
         {
             if (!IsServer) return;
+            if (IsPaused)
+            {
+                if (!CanSoloPause) ServerSetSoloPause(false); // someone joined: the game can't stay paused
+                return;
+            }
             double now = NetworkManager.ServerTime.Time;
 
             switch (m_State.Value)
@@ -139,6 +146,47 @@ namespace DeadFrequency.Controller
         }
 
         double m_PlayStartedAt;
+        double m_PausedAt = -1;
+
+        /// <summary>Server: deadlines kept in server time must move later by this many seconds after a pause.</summary>
+        public static event Action<double> ServerDeadlinesShifted;
+
+        /// <summary>A real pause is only possible when nobody else is playing (the host alone).</summary>
+        public static bool CanSoloPause
+        {
+            get
+            {
+                var net = NetworkManager.Singleton;
+                return net != null && net.IsHost && net.ConnectedClientsIds.Count == 1;
+            }
+        }
+
+        public bool IsPaused => m_PausedAt >= 0;
+
+        /// <summary>
+        /// Server, solo only: freezes the game (time scale 0 stops zombies, spawns, weapons and timers that use
+        /// frame time) and, on resume, shifts every server-time deadline by the paused duration.
+        /// </summary>
+        public void ServerSetSoloPause(bool pause)
+        {
+            if (!IsServer) return;
+            if (pause)
+            {
+                if (IsPaused || m_State.Value == GameState.GameOver || !CanSoloPause) return;
+                m_PausedAt = NetworkManager.ServerTime.Time;
+                Time.timeScale = 0f;
+            }
+            else
+            {
+                if (!IsPaused) return;
+                double delta = NetworkManager.ServerTime.Time - m_PausedAt;
+                m_PausedAt = -1;
+                Time.timeScale = 1f;
+                m_StateEndsAt.Value += delta;
+                m_PlayStartedAt += delta;
+                ServerDeadlinesShifted?.Invoke(delta);
+            }
+        }
 
         void EndMatch(MatchResult result, MatchEndReason reason)
         {

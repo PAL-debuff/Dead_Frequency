@@ -28,6 +28,8 @@ namespace DeadFrequency.UI
         GameObject m_DebugPanel;
         GameObject m_PauseMenu;
         SettingsPanel m_Settings;
+        TextMeshProUGUI m_PauseNote;
+        TextMeshProUGUI m_WaitingBanner;
         GameObject m_ServerPanel;
         TextMeshProUGUI m_ServerText;
         readonly StringBuilder m_Builder = new();
@@ -99,6 +101,8 @@ namespace DeadFrequency.UI
                 m_ServerText.text = $"DEDICATED SERVER  ·  {net.ConnectedClientsIds.Count} player(s)  ·  {flow.State}";
 
             UpdateHurtVignette(local);
+            UpdatePause(flow);
+            UpdateWaitingBanner(flow, net);
             if (m_DebugPanel.activeSelf) UpdateDebug(net);
         }
 
@@ -143,6 +147,44 @@ namespace DeadFrequency.UI
             tex.Apply();
             s_VignetteSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
             return s_VignetteSprite;
+        }
+
+        /// <summary>Opens or closes the pause menu (the pause button, Esc, the app going to the background, tests).</summary>
+        public void SetPauseMenu(bool open)
+        {
+            if (m_PauseMenu != null) m_PauseMenu.SetActive(open);
+        }
+
+        /// <summary>Solo: the pause menu (or Settings opened from it) really pauses the game.</summary>
+        void UpdatePause(GameFlowController flow)
+        {
+            bool menuOpen = m_PauseMenu.activeSelf || m_Settings.IsOpen;
+            bool solo = GameFlowController.CanSoloPause;
+            m_PauseNote.text = solo ? "Game paused." : "The match keeps running while this is open.";
+            if (!solo) return;
+            if (menuOpen && !flow.IsPaused) flow.ServerSetSoloPause(true);
+            else if (!menuOpen && flow.IsPaused) flow.ServerSetSoloPause(false);
+        }
+
+        /// <summary>Clients: if the host goes quiet (e.g. their phone switched apps), say so instead of freezing silently.</summary>
+        void UpdateWaitingBanner(GameFlowController flow, NetworkManager net)
+        {
+            bool client = net.IsClient && !net.IsServer;
+            bool stalled = client && flow.State == GameState.Playing && NetDebug.LastServerStateTime > 0f
+                           && Time.realtimeSinceStartup - NetDebug.LastServerStateTime > 2.5f;
+            m_WaitingBanner.gameObject.SetActive(stalled);
+            if (stalled)
+                m_WaitingBanner.text = $"WAITING FOR HOST...  <size=70%><color=#9A968F>{Time.realtimeSinceStartup - NetDebug.LastServerStateTime:0}s</color></size>";
+        }
+
+        /// <summary>Phone switching apps: open the menu, and pause right away in solo (before Android suspends us).</summary>
+        void OnApplicationPause(bool paused)
+        {
+            if (!paused || m_PauseMenu == null) return;
+            var flow = GameFlowController.Instance;
+            if (flow == null || flow.State == GameState.GameOver) return;
+            m_PauseMenu.SetActive(true);
+            if (GameFlowController.CanSoloPause) flow.ServerSetSoloPause(true);
         }
 
         void HandleKeys()
@@ -208,6 +250,10 @@ namespace DeadFrequency.UI
             m_Ping = UIFactory.Text(canvas, string.Empty, 20, GameColors.TextDim, TextAlignmentOptions.TopRight, FontStyles.Bold);
             UIFactory.Place(m_Ping.rectTransform, new Vector2(1f, 1f), new Vector2(-28f, -24f), new Vector2(300f, 30f), new Vector2(1f, 1f));
 
+            m_WaitingBanner = UIFactory.Text(canvas, string.Empty, 34, GameColors.Danger, TextAlignmentOptions.Center, FontStyles.Bold);
+            UIFactory.Place(m_WaitingBanner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 220f), new Vector2(1000f, 60f));
+            m_WaitingBanner.gameObject.SetActive(false);
+
             m_DashText = UIFactory.Text(canvas, string.Empty, 24, GameColors.Text, TextAlignmentOptions.BottomLeft, FontStyles.Bold);
             m_DashText.gameObject.SetActive(!PlatformInfo.IsMobile); // phones show the cooldown on the DASH button
             UIFactory.Place(m_DashText.rectTransform, new Vector2(0.5f, 0f), new Vector2(300f, 38f), new Vector2(300f, 36f), new Vector2(0f, 0f));
@@ -241,8 +287,8 @@ namespace DeadFrequency.UI
             var title = UIFactory.Text(card, "PAUSED", 44, GameColors.Text, TextAlignmentOptions.Center, FontStyles.Bold);
             title.characterSpacing = 10f;
             UIFactory.Size(title, 56f);
-            var note = UIFactory.Text(card, "The match keeps running while this is open.", 19, GameColors.TextDim, TextAlignmentOptions.Center);
-            UIFactory.Size(note, 34f);
+            m_PauseNote = UIFactory.Text(card, "The match keeps running while this is open.", 19, GameColors.TextDim, TextAlignmentOptions.Center);
+            UIFactory.Size(m_PauseNote, 34f);
             UIFactory.Button(card, "RESUME", () => m_PauseMenu.SetActive(false), GameColors.AccentDark);
             UIFactory.Button(card, "SETTINGS", () =>
             {

@@ -49,6 +49,9 @@ namespace DeadFrequency.Network
         }
 
         float m_GameOverAt = -1f;
+        float m_LobbyAt = -1f;
+        bool m_LobbyShotTaken;
+        bool m_CardsShotTaken;
         bool m_EndShotTaken;
         int m_MenuShot;
 
@@ -64,8 +67,17 @@ namespace DeadFrequency.Network
                 if (settings != null) settings.Open();
                 m_MenuShot = 2;
             }
-            else if (m_MenuShot == 2 && t > 6f) { Capture("shot_settings.png"); m_MenuShot = 3; }
-            else if (m_MenuShot == 3 && t > 7f) Application.Quit();
+            else if (m_MenuShot == 2 && t > 6f)
+            {
+                Capture("shot_settings.png");
+                var settings = FindAnyObjectByType<UI.SettingsPanel>();
+                if (settings != null) settings.Close();
+                var guide = FindAnyObjectByType<UI.HowToPlayPanel>();
+                if (guide != null) guide.Open();
+                m_MenuShot = 3;
+            }
+            else if (m_MenuShot == 3 && t > 7f) { Capture("shot_guide.png"); m_MenuShot = 4; }
+            else if (m_MenuShot == 4 && t > 8f) Application.Quit();
         }
 
         void Capture(string file)
@@ -73,6 +85,40 @@ namespace DeadFrequency.Network
             string path = Path.Combine(Application.dataPath, "..", file);
             ScreenCapture.CaptureScreenshot(path);
             Debug.Log($"[Test:{m_Tag}] Screenshot {path}");
+        }
+
+        int m_PauseStep;
+        int m_PauseCheck;
+        float m_PauseRemaining;
+
+        /// <summary>-testpause (solo host): pauses for 5 s; the match timer must read the same afterwards.</summary>
+        void RunPauseTest()
+        {
+            var flow = GameFlowController.Instance;
+            if (flow == null || flow.State != GameState.Playing) return;
+            float t = Time.realtimeSinceStartup - m_GameSceneTime;
+            if (m_PauseStep == 0 && t > 25f)
+            {
+                m_PauseRemaining = flow.SecondsRemaining;
+                FindAnyObjectByType<UI.GameHudView>()?.SetPauseMenu(true); // the real path: the HUD pauses when its menu opens
+                Debug.Log($"[Test:{m_Tag}] Paused: {m_PauseRemaining:0.0}s left, timeScale={Time.timeScale}, paused={flow.IsPaused}");
+                m_PauseStep = 1;
+            }
+            else if (m_PauseStep == 1 && t > 26f && m_PauseCheck == 0)
+            {
+                Debug.Log($"[Test:{m_Tag}] One second into the pause: timeScale={Time.timeScale}, paused={flow.IsPaused}, {flow.SecondsRemaining:0.0}s left");
+                m_PauseCheck = 1;
+            }
+            else if (m_PauseStep == 1 && t > 30f)
+            {
+                FindAnyObjectByType<UI.GameHudView>()?.SetPauseMenu(false);
+                m_PauseStep = 2;
+            }
+            else if (m_PauseStep == 2 && t > 30.5f)
+            {
+                Debug.Log($"[Test:{m_Tag}] Resumed after 5s: {flow.SecondsRemaining:0.0}s left (was {m_PauseRemaining:0.0}), timeScale={Time.timeScale}");
+                m_PauseStep = 3;
+            }
         }
 
         float m_NextObjectiveStep;
@@ -167,6 +213,20 @@ namespace DeadFrequency.Network
                 lobby.enabled = false;
             }
 
+            // Screenshots of the lobby and of the first upgrade cards (for layout checks).
+            if (!m_LobbyShotTaken && SceneManager.GetActiveScene().name == GameConstants.Scenes.Lobby)
+            {
+                if (m_LobbyAt < 0f) m_LobbyAt = Time.realtimeSinceStartup;
+                else if (Time.realtimeSinceStartup - m_LobbyAt > 1.5f) { m_LobbyShotTaken = true; Capture($"shot_{m_Tag}_lobby.png"); }
+            }
+            if (!m_CardsShotTaken && PlayerIdentity.Local != null && PlayerIdentity.Local.TryGetComponent(out PlayerLoadout cardsLoadout) &&
+                cardsLoadout.PendingUpgrades > 0 && cardsLoadout.ClientOffers.Count > 0)
+            {
+                m_CardsShotTaken = true;
+                Capture($"shot_{m_Tag}_cards.png");
+                m_NextPick = Time.realtimeSinceStartup + 1.5f; // let the capture finish before the bot picks
+            }
+
             // Bots pick a random upgrade a moment after cards appear.
             if (PlayerIdentity.Local != null && PlayerIdentity.Local.TryGetComponent(out PlayerLoadout loadout) &&
                 loadout.PendingUpgrades > 0 && loadout.ClientOffers.Count > 0 && Time.realtimeSinceStartup > m_NextPick)
@@ -176,6 +236,7 @@ namespace DeadFrequency.Network
             }
 
             if (m_GameSceneTime > 0f) RunObjectiveTests(net);
+            if (m_GameSceneTime > 0f && CommandLineArgs.Has("-testpause")) RunPauseTest();
 
             if (!m_EndShotTaken && GameFlowController.Instance != null && GameFlowController.Instance.State == GameState.GameOver)
             {

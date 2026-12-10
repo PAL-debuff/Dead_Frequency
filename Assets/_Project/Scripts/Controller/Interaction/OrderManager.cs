@@ -47,11 +47,13 @@ namespace DeadFrequency.Controller.Interaction
             {
                 m_NextRadioOrder = 0f;
                 m_NextSideOrder = Time.time + 25f;
+                GameFlowController.ServerDeadlinesShifted += HandleDeadlinesShifted;
             }
         }
 
         public override void OnNetworkDespawn()
         {
+            GameFlowController.ServerDeadlinesShifted -= HandleDeadlinesShifted;
             if (Instance == this) Instance = null;
         }
 
@@ -74,6 +76,19 @@ namespace DeadFrequency.Controller.Interaction
         }
 
         // ------------------------------------------------------------------ server
+
+        /// <summary>After a solo pause: order timers and the turret window resume where they left off.</summary>
+        void HandleDeadlinesShifted(double delta)
+        {
+            if (m_TurretsUntil.Value > 0) m_TurretsUntil.Value += delta;
+            for (int i = 0; i < m_Orders.Count; i++)
+            {
+                var order = m_Orders[i];
+                if (order.ExpiresAt <= 0) continue; // radio orders never expire
+                order.ExpiresAt += delta;
+                m_Orders[i] = order;
+            }
+        }
 
         void Update()
         {
