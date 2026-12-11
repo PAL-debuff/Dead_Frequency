@@ -14,15 +14,23 @@
     powershell -ExecutionPolicy Bypass -File tools\DemoRun.ps1
     powershell -ExecutionPolicy Bypass -File tools\DemoRun.ps1 -Bots -MatchSeconds 120
     powershell -ExecutionPolicy Bypass -File tools\DemoRun.ps1 -Mode Objectives
+    powershell -ExecutionPolicy Bypass -File tools\DemoRun.ps1 -Stop
 #>
 param(
     [ValidateSet('Server', 'Objectives')] [string] $Mode = 'Server',
     [switch] $Bots,
     [int] $MatchSeconds = 180,
-    [int] $Port = 7777
+    [int] $Port = 7777,
+    [switch] $Stop
 )
 
 $ErrorActionPreference = 'Stop'
+
+if ($Stop) {
+    Get-Process DeadFrequency, DeadFrequencyServer -ErrorAction SilentlyContinue | Stop-Process -Force
+    Write-Host 'Stopped the game and server processes.'
+    return
+}
 $root = Split-Path $PSScriptRoot -Parent
 $clientDir = Join-Path $root 'Builds\Client'
 $serverDir = Join-Path $root 'Builds\Server'
@@ -40,9 +48,26 @@ function Start-Client([string] $arguments, [string] $log) {
 if ($Mode -eq 'Server') {
     if (-not (Test-Path $server)) { throw "Server build not found: $server (Dead Frequency -> Build -> Dedicated Server)" }
 
-    # The console shows the server's status line every 15 s, worth showing on screen.
-    $serverArgs = "-batchmode -nographics -server -port $Port -matchtime $MatchSeconds -logFile -"
-    Start-Process -FilePath 'cmd.exe' -WorkingDirectory $serverDir -ArgumentList "/k title Dead Frequency server && DeadFrequencyServer.exe $serverArgs"
+    # The headless server writes to a log; a second window shows its [Server] lines (status every 15 s).
+    $serverLog = Join-Path $serverDir 'server_demo.log'
+    Remove-Item $serverLog -ErrorAction SilentlyContinue
+    $serverProcess = Start-Process -FilePath $server -WorkingDirectory $serverDir -PassThru `
+        -ArgumentList "-batchmode -nographics -server -port $Port -matchtime $MatchSeconds -logFile `"$serverLog`""
+    $viewer = @"
+`$host.UI.RawUI.WindowTitle = 'Dead Frequency server (port $Port)'
+while (-not (Test-Path '$serverLog')) { Start-Sleep -Milliseconds 300 }
+`$reader = New-Object IO.StreamReader([IO.File]::Open('$serverLog', 'Open', 'Read', 'ReadWrite'))
+while (`$true) {
+    `$line = `$reader.ReadLine()
+    if (`$null -ne `$line) { if (`$line -like '[[]Server]*') { `$line } }
+    elseif (Get-Process -Id $($serverProcess.Id) -ErrorAction SilentlyContinue) { Start-Sleep -Milliseconds 300 }
+    else { break }
+}
+'Server stopped. This window closes in 10 seconds.'
+Start-Sleep -Seconds 10
+"@
+    $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($viewer))
+    Start-Process -FilePath 'powershell.exe' -ArgumentList "-NoProfile -EncodedCommand $encoded"
     Start-Sleep -Seconds 4
 
     $botArgs = if ($Bots) { '-bot -autoready' } else { '' }
@@ -61,4 +86,4 @@ else {
     Write-Host "Host + client with bots: they deliver orders, call the evac and should finish with VICTORY."
 }
 
-Write-Host "Logs: $clientDir\demo_*.log. Close the windows (and the server console) to stop."
+Write-Host "Logs: $clientDir\demo_*.log. To stop everything: tools\DemoRun.ps1 -Stop"
