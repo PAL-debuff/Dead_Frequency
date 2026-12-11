@@ -118,3 +118,7 @@ ExternalAssets/
 # Android signing keys: never commit
 *.keystore
 *.jks
+
+# Unity scene recovery after an editor crash (local only)
+/Assets/_Recovery/
+/Assets/_Recovery.meta
