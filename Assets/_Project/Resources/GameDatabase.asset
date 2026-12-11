@@ -1,0 +1,51 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 782ab7151e078ae4d9ab614134851e1c, type: 3}
+  m_Name: GameDatabase
+  m_EditorClassIdentifier: DeadFrequency.Runtime::DeadFrequency.Model.GameDatabase
+  Weapons:
+  - {fileID: 11400000, guid: 17d2ae990b36e51409f189f890bda4a8, type: 2}
+  - {fileID: 11400000, guid: 6a1d84bbe692b7d4b9ad3ec540df653c, type: 2}
+  - {fileID: 11400000, guid: deb13938a7b3ffc449c0115514394a64, type: 2}
+  - {fileID: 11400000, guid: 072558605309f514fa9b495a0b380c2c, type: 2}
+  - {fileID: 11400000, guid: ed7272f8ef6b05647958c16210d04a94, type: 2}
+  - {fileID: 11400000, guid: e2f45d71dd9c316479f025ec78303e86, type: 2}
+  Passives:
+  - {fileID: 11400000, guid: dd2c116307326484b94c68f1b3614a49, type: 2}
+  - {fileID: 11400000, guid: 857229c4dc88d044793e0aac2bfd1ae7, type: 2}
+  - {fileID: 11400000, guid: 8ed48af769868144ca1aa4aa9086fadd, type: 2}
+  - {fileID: 11400000, guid: a7f0b93244d42b0499904bc54dbc8040, type: 2}
+  - {fileID: 11400000, guid: 09e31da8a4eb2204e83bc4e828a661b9, type: 2}
+  - {fileID: 11400000, guid: 0a4d6a21eb3aa8249b0547ffb9ee5de6, type: 2}
+  Zombies:
+  - {fileID: 11400000, guid: 7be6eee94ab4dd84885aa50d5ddc5e77, type: 2}
+  - {fileID: 11400000, guid: c4ae7c8cbdfc825419389f8fdbfb72c4, type: 2}
+  - {fileID: 11400000, guid: 6dbb31153fc520b4b9432daebdc3fe2b, type: 2}
+  - {fileID: 11400000, guid: 8d7d21d960199b04885ad9a87e6f6384, type: 2}
+  Items:
+  - {fileID: 11400000, guid: 7303aa466978d054eae9d8beba94d5c6, type: 2}
+  - {fileID: 11400000, guid: c9b96b0b8dd052947ab029b74641a574, type: 2}
+  - {fileID: 11400000, guid: 066f797a5297bb34498089b37d482cbd, type: 2}
+  - {fileID: 11400000, guid: 66164832634449a4dbbd3efbf4f39eac, type: 2}
+  - {fileID: 11400000, guid: 8f52059c415d2744cb0043c39603583e, type: 2}
+  - {fileID: 11400000, guid: 7fbd2b253e82ce34a819bacd7209df2a, type: 2}
+  - {fileID: 11400000, guid: 29984a81ca3e5684abecc9db8eb02299, type: 2}
+  - {fileID: 11400000, guid: 22ed1336f931b0c4ca542fae5c6ce283, type: 2}
+  - {fileID: 11400000, guid: 4e0a249d063903045931dc916fa5a850, type: 2}
+  - {fileID: 11400000, guid: 4b93c724e9959d142b8fd9f54e173edd, type: 2}
+  Recipes:
+  - {fileID: 11400000, guid: 84f184e7ddb386146bd6d995180bfab8, type: 2}
+  - {fileID: 11400000, guid: 300de909b2d5076408ac71bcadf76239, type: 2}
+  - {fileID: 11400000, guid: c45651981c6e7854ca896789a2cffbb4, type: 2}
+  - {fileID: 11400000, guid: 7cd2b3b64ba2c344f992b2e6309652e8, type: 2}
+  - {fileID: 11400000, guid: 3eacded8cede24b4b8fbda5b92e9498d, type: 2}
+  - {fileID: 11400000, guid: 063a33f03438a8f4baea90c8ddaaa786, type: 2}

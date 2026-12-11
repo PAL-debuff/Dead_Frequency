@@ -1,0 +1,257 @@
+using System.Text;
+using DeadFrequency.Controller;
+using DeadFrequency.Controller.Player;
+using DeadFrequency.Core;
+using DeadFrequency.Model;
+using DeadFrequency.Network;
+using DeadFrequency.View.Audio;
+using TMPro;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace DeadFrequency.UI
+{
+    /// <summary>
+    /// In-match HUD: countdown, match timer, pause menu (the game keeps running: it's online),
+    /// a dedicated-server status panel, and the network debug overlay (F1 stats, F2 prediction).
+    /// </summary>
+    public sealed class GameHudView : MonoBehaviour
+    {
+        TextMeshProUGUI m_Timer;
+        TextMeshProUGUI m_Countdown;
+        TextMeshProUGUI m_Banner;
+        TextMeshProUGUI m_Ping;
+        TextMeshProUGUI m_DashText;
+        TextMeshProUGUI m_DebugText;
+        GameObject m_DebugPanel;
+        GameObject m_PauseMenu;
+        SettingsPanel m_Settings;
+        GameObject m_ServerPanel;
+        TextMeshProUGUI m_ServerText;
+        readonly StringBuilder m_Builder = new();
+        Image m_HurtVignette;
+        float m_HurtAlpha;
+        int m_LastHealth = -1;
+        int m_LastCountdown = -1;
+
+        void Start()
+        {
+            if (CommandLineArgs.IsDedicatedServer) return;
+            Build();
+        }
+
+        void Update()
+        {
+            if (m_Timer == null) return;
+            HandleKeys();
+
+            var flow = GameFlowController.Instance;
+            var net = NetworkManager.Singleton;
+            if (flow == null || net == null) return;
+
+            float remaining = flow.SecondsRemaining;
+            switch (flow.State)
+            {
+                case GameState.Countdown:
+                    int n = Mathf.CeilToInt(remaining);
+                    m_Countdown.gameObject.SetActive(true);
+                    m_Countdown.text = n > 0 ? n.ToString() : "GO!";
+                    if (n != m_LastCountdown)
+                    {
+                        m_LastCountdown = n;
+                        m_Countdown.transform.localScale = Vector3.one * 1.4f;
+                    }
+                    m_Countdown.transform.localScale = Vector3.Lerp(m_Countdown.transform.localScale, Vector3.one, Time.deltaTime * 8f);
+                    m_Timer.text = FormatTime(flow.MatchSeconds);
+                    m_Banner.text = "GET READY";
+                    break;
+                case GameState.Playing:
+                    m_Countdown.gameObject.SetActive(false);
+                    m_Timer.text = FormatTime(remaining);
+                    m_Timer.color = flow.EvacCalled ? GameColors.Success : remaining < 60f ? GameColors.Danger : GameColors.Text;
+                    m_Banner.text = flow.EvacCalled ? "HELICOPTER INBOUND" : "SEND 3 RADIO SIGNALS";
+                    break;
+                case GameState.GameOver:
+                    m_Countdown.gameObject.SetActive(false);
+                    m_Banner.text = "MATCH OVER";
+                    break;
+                default:
+                    m_Countdown.gameObject.SetActive(false);
+                    m_Banner.text = "WAITING";
+                    break;
+            }
+
+            bool isClient = net.IsClient && !net.IsServer;
+            m_Ping.text = isClient ? $"PING {NetDebug.RttMs} ms" : net.IsHost ? "HOST" : "SERVER";
+
+            var local = PlayerIdentity.Local;
+            if (local != null && local.TryGetComponent(out PlayerMovementController movement))
+            {
+                float cd = movement.DashCooldownRemaining;
+                m_DashText.text = cd > 0.05f ? $"DASH  <color=#9A968F>{cd:0.0}s</color>" : "DASH  <color=#5DD16B>READY</color>";
+            }
+            else m_DashText.text = string.Empty;
+
+            m_ServerPanel.SetActive(net.IsServer && !net.IsHost);
+            if (m_ServerPanel.activeSelf)
+                m_ServerText.text = $"DEDICATED SERVER  ·  {net.ConnectedClientsIds.Count} player(s)  ·  {flow.State}";
+
+            UpdateHurtVignette(local);
+            if (m_DebugPanel.activeSelf) UpdateDebug(net);
+        }
+
+        /// <summary>Red screen edges when the local player takes damage; a steady glow while low or downed.</summary>
+        void UpdateHurtVignette(PlayerIdentity local)
+        {
+            float floor = 0f;
+            if (local != null && local.TryGetComponent(out PlayerHealth health))
+            {
+                if (m_LastHealth >= 0 && health.Health < m_LastHealth)
+                    m_HurtAlpha = Mathf.Max(m_HurtAlpha, 0.35f + 0.5f * (m_LastHealth - health.Health) / (float)health.MaxHealth * 4f);
+                m_LastHealth = health.Health;
+                float hp = health.Health / (float)health.MaxHealth;
+                floor = !health.IsAlive ? 0.55f : hp < 0.3f ? 0.25f + 0.1f * Mathf.Sin(Time.time * 6f) : 0f;
+            }
+            else m_LastHealth = -1;
+
+            m_HurtAlpha = Mathf.MoveTowards(m_HurtAlpha, 0f, Time.deltaTime * 1.6f);
+            var c = m_HurtVignette.color;
+            c.a = Mathf.Clamp01(Mathf.Max(m_HurtAlpha, floor));
+            m_HurtVignette.color = c;
+            m_HurtVignette.enabled = c.a > 0.01f;
+        }
+
+        static Sprite s_VignetteSprite;
+
+        static Sprite VignetteSprite()
+        {
+            if (s_VignetteSprite != null) return s_VignetteSprite;
+            const int size = 128;
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x + 0.5f) / size * 2f - 1f, dy = (y + 0.5f) / size * 2f - 1f;
+                float r = Mathf.Sqrt(dx * dx + dy * dy) / 1.414f;
+                byte a = (byte)(Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.45f, 1f, r)) * 255f);
+                pixels[y * size + x] = new Color32(255, 255, 255, a);
+            }
+            tex.SetPixels32(pixels);
+            tex.Apply();
+            s_VignetteSprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f));
+            return s_VignetteSprite;
+        }
+
+        void HandleKeys()
+        {
+            var kb = Keyboard.current;
+            if (kb == null) return;
+            // Esc: closes Settings first (handled by the panel), otherwise toggles the menu.
+            if (kb.escapeKey.wasPressedThisFrame && !m_Settings.IsOpen && SettingsPanel.ClosedFrame != Time.frameCount)
+                m_PauseMenu.SetActive(!m_PauseMenu.activeSelf);
+            if (kb.f1Key.wasPressedThisFrame)
+            {
+                NetDebug.OverlayVisible = !NetDebug.OverlayVisible;
+                m_DebugPanel.SetActive(NetDebug.OverlayVisible);
+            }
+            if (kb.f2Key.wasPressedThisFrame) NetDebug.PredictionEnabled = !NetDebug.PredictionEnabled;
+        }
+
+        void UpdateDebug(NetworkManager net)
+        {
+            m_Builder.Clear();
+            m_Builder.Append("<b>NETWORK</b>\n");
+            m_Builder.Append("Role: ").Append(net.IsHost ? "Host" : net.IsServer ? "Server" : "Client").Append('\n');
+            m_Builder.Append("Tick rate: ").Append(net.NetworkConfig.TickRate).Append(" Hz\n");
+            m_Builder.Append("RTT: ").Append(NetDebug.RttMs).Append(" ms\n");
+            if (NetDebug.SimulatedConditions != null) m_Builder.Append("Simulated: <color=#FF7A1A>").Append(NetDebug.SimulatedConditions).Append("</color>\n");
+            m_Builder.Append("Players: ").Append(PlayerIdentity.All.Count).Append('\n');
+            m_Builder.Append("Prediction (F2): ").Append(NetDebug.PredictionEnabled ? "<color=#5DD16B>ON</color>" : "<color=#E5413A>OFF</color>").Append('\n');
+            m_Builder.Append("Corrections: ").Append(NetDebug.Corrections).Append('\n');
+            m_Builder.Append("Last error: ").Append(NetDebug.LastCorrectionDistance.ToString("0.000")).Append(" m");
+            m_DebugText.text = m_Builder.ToString();
+        }
+
+        static string FormatTime(float seconds)
+        {
+            int s = Mathf.Max(0, Mathf.CeilToInt(seconds));
+            return $"{s / 60:00}:{s % 60:00}";
+        }
+
+        static void Leave() => ConnectionManager.Instance.LeaveToMainMenu();
+
+        // ------------------------------------------------------------------ layout
+
+        void Build()
+        {
+            var canvas = UIFactory.CreateCanvas("HudCanvas", 10).transform;
+
+            m_HurtVignette = UIFactory.Panel(canvas, "HurtVignette", new Color(0.85f, 0.05f, 0.05f, 0f));
+            m_HurtVignette.sprite = VignetteSprite();
+            m_HurtVignette.raycastTarget = false;
+            UIFactory.Stretch(m_HurtVignette.rectTransform);
+            m_HurtVignette.enabled = false;
+
+            var timerBg = UIFactory.Panel(canvas, "TimerPill", GameColors.Panel);
+            UIFactory.Place(timerBg.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(260f, 96f), new Vector2(0.5f, 1f));
+            m_Timer = UIFactory.Text(timerBg.transform, "10:00", 52, GameColors.Text, TextAlignmentOptions.Center, FontStyles.Bold);
+            UIFactory.Place(m_Timer.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -4f), new Vector2(260f, 64f), new Vector2(0.5f, 1f));
+            m_Banner = UIFactory.Text(timerBg.transform, string.Empty, 16, GameColors.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
+            UIFactory.Place(m_Banner.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(260f, 24f), new Vector2(0.5f, 0f));
+
+            m_Countdown = UIFactory.Text(canvas, string.Empty, 200, GameColors.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
+            UIFactory.Place(m_Countdown.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 80f), new Vector2(1200f, 260f));
+
+            m_Ping = UIFactory.Text(canvas, string.Empty, 20, GameColors.TextDim, TextAlignmentOptions.TopRight, FontStyles.Bold);
+            UIFactory.Place(m_Ping.rectTransform, new Vector2(1f, 1f), new Vector2(-28f, -24f), new Vector2(300f, 30f), new Vector2(1f, 1f));
+
+            m_DashText = UIFactory.Text(canvas, string.Empty, 24, GameColors.Text, TextAlignmentOptions.BottomLeft, FontStyles.Bold);
+            UIFactory.Place(m_DashText.rectTransform, new Vector2(0.5f, 0f), new Vector2(300f, 38f), new Vector2(300f, 36f), new Vector2(0f, 0f));
+
+            var hint = UIFactory.Text(canvas, "ESC menu  ·  F1 network stats", 16, GameColors.TextDim, TextAlignmentOptions.BottomRight);
+            UIFactory.Place(hint.rectTransform, new Vector2(1f, 0f), new Vector2(-28f, 24f), new Vector2(500f, 24f), new Vector2(1f, 0f));
+
+            // Debug overlay.
+            var debug = UIFactory.Panel(canvas, "NetDebug", new Color(0f, 0f, 0f, 0.7f));
+            m_DebugPanel = debug.gameObject;
+            UIFactory.Place(debug.rectTransform, new Vector2(1f, 0.5f), new Vector2(-24f, 0f), new Vector2(380f, 280f), new Vector2(1f, 0.5f));
+            m_DebugText = UIFactory.Text(debug.transform, string.Empty, 18, GameColors.Text);
+            UIFactory.Stretch(m_DebugText.rectTransform, 14f);
+            m_DebugPanel.SetActive(NetDebug.OverlayVisible);
+
+            // Dedicated server status.
+            var server = UIFactory.Panel(canvas, "ServerPanel", GameColors.Panel);
+            m_ServerPanel = server.gameObject;
+            UIFactory.Place(server.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 30f), new Vector2(900f, 80f), new Vector2(0.5f, 0f));
+            UIFactory.Horizontal(server, 20f, new RectOffset(24, 12, 8, 8));
+            m_ServerText = UIFactory.Text(server.transform, string.Empty, 22, GameColors.Text, TextAlignmentOptions.Left, FontStyles.Bold);
+            UIFactory.Size(m_ServerText, -1f, -1f, 1f);
+            var stop = UIFactory.Button(server.transform, "STOP SERVER", Leave, GameColors.Danger, 22);
+            UIFactory.Size(stop, -1f, 220f);
+            m_ServerPanel.SetActive(false);
+
+            // Pause menu (doesn't pause the game; the match keeps running for everyone).
+            var card = UIFactory.Modal(canvas, "PauseMenu", new Vector2(560f, 470f), out m_PauseMenu);
+            UIFactory.Vertical(card, 16f, new RectOffset(48, 48, 50, 40), TextAnchor.MiddleCenter);
+            var title = UIFactory.Text(card, "PAUSED", 44, GameColors.Text, TextAlignmentOptions.Center, FontStyles.Bold);
+            title.characterSpacing = 10f;
+            UIFactory.Size(title, 56f);
+            var note = UIFactory.Text(card, "The match keeps running while this is open.", 19, GameColors.TextDim, TextAlignmentOptions.Center);
+            UIFactory.Size(note, 34f);
+            UIFactory.Button(card, "RESUME", () => m_PauseMenu.SetActive(false), GameColors.AccentDark);
+            UIFactory.Button(card, "SETTINGS", () =>
+            {
+                m_PauseMenu.SetActive(false);
+                m_Settings.Open();
+            });
+            UIFactory.Button(card, "LEAVE MATCH", Leave, GameColors.Danger);
+            m_PauseMenu.SetActive(false);
+
+            // Settings returns to the pause menu when closed.
+            m_Settings = SettingsPanel.Create(canvas, () => m_PauseMenu.SetActive(true));
+        }
+    }
+}

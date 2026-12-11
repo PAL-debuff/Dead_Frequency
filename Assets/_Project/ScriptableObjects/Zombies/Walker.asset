@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d1a4ee98a94cbd54788d9b8ca4d65016, type: 3}
+  m_Name: Walker
+  m_EditorClassIdentifier: DeadFrequency.Runtime::DeadFrequency.Model.ZombieDefinition
+  Type: 0
+  DisplayName: Walker
+  MaxHealth: 22
+  MoveSpeed: 2.1
+  ContactDamage: 8
+  AttackCooldown: 0.9
+  Radius: 0.4
+  Scale: 1
+  KnockbackResist: 0
+  Xp: 1
+  SkinColor: {r: 0.45, g: 0.55, b: 0.38, a: 1}
+  ClothesColor: {r: 0.32, g: 0.3, b: 0.35, a: 1}

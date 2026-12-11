@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a08300e033cb32e41af6bc7e57ad92e2, type: 3}
+  m_Name: Taser
+  m_EditorClassIdentifier: DeadFrequency.Runtime::DeadFrequency.Model.WeaponDefinition
+  Id: 4
+  DisplayName: Defib Taser
+  Description: Lightning that jumps between zombies.
+  Kind: 3
+  Damage: 14
+  DamagePerLevel: 4
+  Cooldown: 1.8
+  CooldownPerLevel: 0.9
+  Range: 10
+  Count: 3
+  CountEveryLevels: 1
+  Pierce: 0
+  ArcDegrees: 0
+  Knockback: 0.1
+  FxColor: {r: 0.45, g: 0.8, b: 1, a: 1}
