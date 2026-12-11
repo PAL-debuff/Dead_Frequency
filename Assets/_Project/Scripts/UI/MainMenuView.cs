@@ -66,6 +66,8 @@ namespace DeadFrequency.UI
 
             string name = CommandLineArgs.Get("-name", null);
             if (!string.IsNullOrEmpty(name)) m_Name.text = name;
+            string portArg = CommandLineArgs.Get("-port", null); // scripted launches pick the port
+            if (!string.IsNullOrEmpty(portArg)) m_Port.text = portArg;
 
             string joinAddress = CommandLineArgs.Get("-join", null);
             string joinCode = CommandLineArgs.Get("-joincode", null);
