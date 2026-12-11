@@ -18,8 +18,9 @@
 | 现场演示：专用服务器 + 两个客户端，你手动操作 | `powershell -ExecutionPolicy Bypass -File tools\DemoRun.ps1` |
 | 专用服务器 + 两个机器人客户端，2 分钟一局 | `powershell -ExecutionPolicy Bypass -File tools\DemoRun.ps1 -Bots -MatchSeconds 120` |
 | 录备用视频：机器人自动送货、发信号、撤离，打到胜利 | `powershell -ExecutionPolicy Bypass -File tools\DemoRun.ps1 -Mode Objectives` |
+| 关闭所有游戏窗口和服务器 | `powershell -ExecutionPolicy Bypass -File tools\DemoRun.ps1 -Stop` |
 
-- 服务器会单独开一个黑色控制台窗口，每 15 秒打印一行状态，演示时可以指给老师看。
+- 服务器在后台运行，另开一个 PowerShell 窗口（标题 *Dead Frequency server*）实时显示服务器的 `[Server]` 日志，每 15 秒一行状态，演示时可以指给老师看。服务器关闭后这个窗口会自动关掉。
 - 端口默认 7777，被占用时加 `-Port 7790`。
 
 ## 录备用视频
@@ -43,5 +44,6 @@
 |---|---|
 | 客户端一直显示 Connecting | 服务器窗口有没有报错？端口是否一致？换 `-Port 7790` 重试 |
 | 两台电脑连不上 | 改为单机：服务器和两个客户端都在一台电脑上运行 |
+| 提示找不到 `DeadFrequencyServer.exe`，或构建服务器时报 "Access is denied" | 杀毒软件把服务器程序当成可疑文件隔离了（没有数字签名、会监听网络端口的程序容易被误报）。打开 **Windows 安全中心 → 病毒和威胁防护 → 保护历史记录**，确认是 DeadFrequencyServer.exe 后选"还原"，再把 `Builds` 文件夹加入排除项，然后重新构建服务器 |
 | 游戏卡住或崩溃 | 直接播放备用视频，继续讲解 |
 | 时间不够 | 用 `-MatchSeconds 60` 让一局 1 分钟结束，直接展示结算页 |
