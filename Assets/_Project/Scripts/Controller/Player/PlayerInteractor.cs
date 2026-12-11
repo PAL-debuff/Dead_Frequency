@@ -103,7 +103,14 @@ namespace DeadFrequency.Controller.Player
             m_ServerHoldTarget = null;
         }
 
-        void HandleHeldChanged(ItemId previous, ItemId current) => m_ConfirmedUntil = 0f;
+        /// <summary>Every peer: a player's server-confirmed held item changed (pickup, delivery, drop). Used by effects.</summary>
+        public static event Action<PlayerInteractor, ItemId, ItemId> HeldChanged;
+
+        void HandleHeldChanged(ItemId previous, ItemId current)
+        {
+            m_ConfirmedUntil = 0f;
+            HeldChanged?.Invoke(this, previous, current);
+        }
 
         // ------------------------------------------------------------------ owner
 

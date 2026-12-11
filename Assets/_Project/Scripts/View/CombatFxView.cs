@@ -40,24 +40,58 @@ namespace DeadFrequency.View
         readonly List<Number> m_Numbers = new();
         ParticleSystem m_Blood;
         ParticleSystem m_Burst;
+        ParticleSystem m_Sparkle;
         int m_LastTeamLevel = 1;
+        // Last seen filled slots per station, to spot single parts being delivered.
+        readonly Dictionary<StationType, (byte Recipe, byte Mask)> m_LastOrders = new();
 
         void Awake()
         {
             m_Blood = CreateParticles("BloodBurst", new Color(0.45f, 0.02f, 0.02f), new Color(0.25f, 0.05f, 0.03f), 2f, 5f, 0.12f, 0.28f, 1.8f);
             m_Burst = CreateParticles("LevelBurst", new Color(0.4f, 1f, 0.5f), new Color(1f, 0.9f, 0.4f), 3f, 7f, 0.1f, 0.22f, -0.3f);
+            m_Sparkle = CreateParticles("ItemSparkle", new Color(1f, 0.85f, 0.35f), new Color(1f, 1f, 0.85f), 1.5f, 3.5f, 0.06f, 0.14f, -0.6f);
         }
 
         void OnEnable()
         {
             CombatSystem.BatchReceived += HandleBatch;
             Controller.Interaction.OrderManager.ToastReceived += HandleToast;
+            PlayerInteractor.HeldChanged += HandleHeldChanged;
         }
 
         void OnDisable()
         {
             CombatSystem.BatchReceived -= HandleBatch;
             Controller.Interaction.OrderManager.ToastReceived -= HandleToast;
+            PlayerInteractor.HeldChanged -= HandleHeldChanged;
+        }
+
+        /// <summary>Picking something up sparkles above the player (seen by everyone, once the server confirms it).</summary>
+        void HandleHeldChanged(PlayerInteractor player, ItemId previous, ItemId current)
+        {
+            if (current == ItemId.None || current == previous || player == null) return;
+            Emit(m_Sparkle, player.transform.position + Vector3.up * 1.6f, 18);
+        }
+
+        /// <summary>A part delivered into an order slot flashes at its station (completed orders burst in HandleToast).</summary>
+        void UpdateDeliveryFx()
+        {
+            var orders = Controller.Interaction.OrderManager.Instance;
+            if (orders == null || !orders.IsSpawned) { m_LastOrders.Clear(); return; }
+            foreach (var order in orders.Orders)
+            {
+                bool known = m_LastOrders.TryGetValue(order.Station, out var last);
+                if (known && last.Recipe == order.Recipe && (order.FilledMask & ~last.Mask) != 0)
+                {
+                    var station = Controller.Interaction.DeliveryStation.Find(order.Station);
+                    if (station != null)
+                    {
+                        Emit(m_Sparkle, station.transform.position + Vector3.up * 1.4f, 35);
+                        Ring(station.transform.position + Vector3.up * 0.15f, 2f, new Color(1f, 0.85f, 0.35f));
+                    }
+                }
+                m_LastOrders[order.Station] = (order.Recipe, order.FilledMask);
+            }
         }
 
         /// <summary>Completed orders celebrate at their station; failed ones flash red.</summary>
@@ -141,6 +175,7 @@ namespace DeadFrequency.View
         void Update()
         {
             float dt = Time.deltaTime;
+            UpdateDeliveryFx();
 
             for (int i = 0; i < m_Lines.Count; i++)
             {
