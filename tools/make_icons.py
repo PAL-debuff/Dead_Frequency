@@ -359,6 +359,84 @@ def hud_person(i):
     i.rect(0, 222, 256, 256, on=False)
 
 
+# ------------------------------------------------------------------ main menu
+
+@icon
+def menu_host(i):
+    # A mast broadcasting: dot on a tower with waves either side.
+    i.circle(128, 96, 22)
+    i.poly([(128, 110), (176, 236), (152, 236), (128, 170), (104, 236), (80, 236)])
+    for r in (52, 88):
+        i.arc(128, 96, r, 140, 220, 16)
+        i.arc(128, 96, r, -40, 40, 16)
+
+
+@icon
+def menu_join(i):
+    # Arrow entering a door frame.
+    i.line([(150, 40), (210, 40), (210, 216), (150, 216)], 20)
+    i.line([(36, 128), (150, 128)], 22)
+    i.poly([(112, 76), (168, 128), (112, 180)])
+
+
+@icon
+def menu_server(i):
+    for y in (36, 104, 172):
+        i.rect(36, y, 220, y + 52, 10)
+        i.circle(70, y + 26, 9, on=False)
+        i.rect(110, y + 20, 190, y + 32, 4, on=False)
+
+
+@icon
+def menu_settings(i):
+    for k in range(8):
+        a = k * math.pi / 4
+        cx, cy = 128 + 92 * math.cos(a), 128 + 92 * math.sin(a)
+        i.poly([(cx + 22 * math.cos(a + d), cy + 22 * math.sin(a + d)) for d in (math.pi / 2, -math.pi / 2)]
+               + [(128 + 60 * math.cos(a - 0.35), 128 + 60 * math.sin(a - 0.35)), (128 + 60 * math.cos(a + 0.35), 128 + 60 * math.sin(a + 0.35))])
+    i.circle(128, 128, 78)
+    i.circle(128, 128, 34, on=False)
+
+
+@icon
+def menu_quit(i):
+    i.arc(128, 136, 88, -55, 235, 24)
+    i.line([(128, 28), (128, 124)], 26)
+
+
+@icon
+def menu_guide(i):
+    # Open book.
+    i.poly([(24, 60), (118, 76), (118, 220), (24, 204)])
+    i.poly([(138, 76), (232, 60), (232, 204), (138, 220)])
+    for y in (110, 140, 170):
+        i.line([(46, y - 14), (96, y - 6)], 8, on=False)
+        i.line([(160, y - 6), (210, y - 14)], 8, on=False)
+
+
+@icon
+def menu_solo(i):
+    i.circle(128, 70, 46)
+    i.rect(56, 128, 200, 236, 48)
+    i.rect(0, 226, 256, 256, on=False)
+    i.circle(196, 196, 40, on=False)
+    i.bolt(196, 196, 0.6)
+
+
+@icon
+def menu_waves(i):
+    i.circle(128, 128, 22)
+    for r in (58, 96):
+        i.arc(128, 128, r, 140, 220, 18)
+        i.arc(128, 128, r, -40, 40, 18)
+
+
+@icon
+def menu_edit(i):
+    i.poly([(176, 32), (224, 80), (96, 208), (48, 160)])
+    i.poly([(40, 172), (84, 216), (28, 232)])
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for name, fn in ICONS.items():

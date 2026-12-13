@@ -69,7 +69,23 @@ namespace DeadFrequency.Network
                 m_MenuShot = 2;
             }
             else if (m_MenuShot == 2 && t > 6f) { Capture("shot_settings.png"); m_MenuShot = 3; }
-            else if (m_MenuShot == 3 && t > 7f) Application.Quit();
+            else if (m_MenuShot == 3 && t > 7f)
+            {
+                var settings = FindAnyObjectByType<UI.SettingsPanel>();
+                if (settings != null) settings.Close();
+                ClickNamed("Row JOIN GAME");
+                m_MenuShot = 4;
+            }
+            else if (m_MenuShot == 4 && t > 8.5f) { Capture("shot_join.png"); m_MenuShot = 5; }
+            else if (m_MenuShot == 5 && t > 9f) { ClickNamed("Row HOW TO PLAY"); m_MenuShot = 6; }
+            else if (m_MenuShot == 6 && t > 10f) { Capture("shot_guide.png"); m_MenuShot = 7; }
+            else if (m_MenuShot == 7 && t > 11f) Application.Quit();
+        }
+
+        static void ClickNamed(string name)
+        {
+            var go = GameObject.Find(name);
+            if (go != null && go.TryGetComponent(out UnityEngine.UI.Button b)) b.onClick.Invoke();
         }
 
         void Capture(string file)

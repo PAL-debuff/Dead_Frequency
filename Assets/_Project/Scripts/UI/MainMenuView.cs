@@ -1,7 +1,10 @@
+using System;
 using DeadFrequency.Core;
 using DeadFrequency.Network;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace DeadFrequency.UI
@@ -27,6 +30,15 @@ namespace DeadFrequency.UI
         Button m_ReconnectButton;
         ConnectionManager m_Connection;
         SettingsPanel m_Settings;
+
+        // menu structure
+        RectTransform m_Menu;
+        CanvasGroup m_MenuGroup;
+        Button m_FirstRow;
+        RectTransform m_ActivePanel;
+        GameObject m_Guide;
+        Vector2 m_PanelHome;
+        TextMeshProUGUI m_ChipName;
 
         void Start()
         {
@@ -66,6 +78,22 @@ namespace DeadFrequency.UI
                 m_Address.text = joinAddress;
                 Join();
             }
+        }
+
+        void Update()
+        {
+            if (m_Menu == null) return;
+            bool modal = m_ConnectingOverlay.activeSelf || m_Popup.activeSelf || (m_Settings != null && m_Settings.IsOpen) || m_Guide.activeSelf;
+            var kb = Keyboard.current;
+            if (kb != null && kb.escapeKey.wasPressedThisFrame && SettingsPanel.ClosedFrame != Time.frameCount)
+            {
+                if (m_Guide.activeSelf) CloseGuide();
+                else if (!modal && m_ActivePanel != null) ClosePanel();
+            }
+            // Keyboard/gamepad users always have something selected; clicking empty space shouldn't lose it.
+            var es = EventSystem.current;
+            if (!modal && es != null && es.currentSelectedGameObject == null && m_ActivePanel == null && m_MenuGroup.interactable)
+                es.SetSelectedGameObject(m_FirstRow.gameObject);
         }
 
         void OnDestroy()
@@ -137,6 +165,7 @@ namespace DeadFrequency.UI
 
         void SavePrefs()
         {
+            if (string.IsNullOrWhiteSpace(m_Name.text)) m_Name.text = "Survivor";
             PlayerPrefs.SetString(PrefName, m_Name.text);
             PlayerPrefs.SetString(PrefAddress, m_Address.text);
             PlayerPrefs.SetString(PrefPort, m_Port.text);
@@ -162,103 +191,153 @@ namespace DeadFrequency.UI
             m_Popup.SetActive(true);
         }
 
+        // ------------------------------------------------------------------ menu navigation
+
+        void OpenPanel(RectTransform panel)
+        {
+            if (m_ActivePanel != null) return;
+            m_ActivePanel = panel;
+            SetStatus(string.Empty, false);
+            // Panels keep their own field copies: refresh them from the shared values.
+            foreach (var f in panel.GetComponentsInChildren<TMP_InputField>(true))
+                f.SetTextWithoutNotify(f.contentType == TMP_InputField.ContentType.IntegerNumber ? m_Port.text : m_Address.text);
+            m_MenuGroup.interactable = false;
+            UITween.Fade(m_MenuGroup, m_MenuGroup.alpha, 0f, 0.2f);
+            UITween.Move(m_Menu, m_Menu.anchoredPosition, m_PanelHome + new Vector2(-60f, 0f), 0.25f);
+            panel.gameObject.SetActive(true);
+            var group = panel.GetComponent<CanvasGroup>();
+            UITween.Fade(group, 0f, 1f, 0.3f, UITween.Ease.OutCubic, 0.08f);
+            UITween.Appear(panel, m_PanelHome, new Vector2(80f, 0f), 0.4f, 0.08f);
+            var first = panel.GetComponentInChildren<Selectable>();
+            if (first != null && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(first.gameObject);
+        }
+
+        void ClosePanel()
+        {
+            if (m_ActivePanel == null) return;
+            var panel = m_ActivePanel;
+            m_ActivePanel = null;
+            SetStatus(string.Empty, false);
+            UITween.Fade(panel.GetComponent<CanvasGroup>(), 1f, 0f, 0.18f, UITween.Ease.OutCubic, 0f, () => panel.gameObject.SetActive(false));
+            m_MenuGroup.interactable = true;
+            UITween.Fade(m_MenuGroup, m_MenuGroup.alpha, 1f, 0.3f, UITween.Ease.OutCubic, 0.1f);
+            UITween.Move(m_Menu, m_Menu.anchoredPosition, m_PanelHome, 0.35f, UITween.Ease.OutCubic, 0.1f);
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(m_FirstRow.gameObject);
+        }
+
+        void OpenGuide()
+        {
+            m_Guide.SetActive(true);
+            var card = (RectTransform)m_Guide.transform.GetChild(0);
+            UITween.Scale(card, Vector3.one * 0.94f, Vector3.one, 0.3f);
+            var close = m_Guide.GetComponentInChildren<Button>();
+            if (close != null && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(close.gameObject);
+        }
+
+        void CloseGuide()
+        {
+            m_Guide.SetActive(false);
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(m_FirstRow.gameObject);
+        }
+
         // ------------------------------------------------------------------ layout
+
+        static readonly string[] Transmissions =
+        {
+            "Halden Crossing has fallen. The military will only answer a working radio.",
+            "Weapons fire on their own. Keep moving and stay together.",
+            "Scavenge parts from the gas station and the stores along Main Street.",
+            "Deliver the right parts to the camp stations to send a signal.",
+            "Three signals bring the helicopter. Hold the helipad until it lands.",
+        };
 
         void Build()
         {
             var canvas = UIFactory.CreateCanvas("MainMenuCanvas").transform;
 
-            // The 3D street scene (MenuDiorama) shows through; fades keep the menu side readable.
-            var fade = UIFactory.Gradient(canvas, "LeftFade", new Color(0.04f, 0.045f, 0.055f, 0.97f), true);
+            // The 3D street scene (MenuDiorama) shows through: a soft fade keeps the menu side readable.
+            var fade = UIFactory.Gradient(canvas, "LeftFade", new Color(0.03f, 0.035f, 0.045f, 0.96f), true);
             fade.rectTransform.anchorMin = Vector2.zero;
-            fade.rectTransform.anchorMax = new Vector2(0.62f, 1f);
+            fade.rectTransform.anchorMax = new Vector2(0.58f, 1f);
             fade.rectTransform.offsetMin = fade.rectTransform.offsetMax = Vector2.zero;
-            var solid = UIFactory.Panel(canvas, "LeftSolid", new Color(0.04f, 0.045f, 0.055f, 0.6f), false);
-            solid.rectTransform.anchorMin = Vector2.zero;
-            solid.rectTransform.anchorMax = new Vector2(0.22f, 1f);
-            solid.rectTransform.offsetMin = solid.rectTransform.offsetMax = Vector2.zero;
-            solid.raycastTarget = false;
-            var bottom = UIFactory.Gradient(canvas, "BottomFade", new Color(0f, 0f, 0f, 0.75f), false);
+            var bottom = UIFactory.Gradient(canvas, "BottomFade", new Color(0f, 0f, 0f, 0.8f), false);
             bottom.rectTransform.anchorMin = Vector2.zero;
-            bottom.rectTransform.anchorMax = new Vector2(1f, 0.25f);
+            bottom.rectTransform.anchorMax = new Vector2(1f, 0.2f);
             bottom.rectTransform.offsetMin = bottom.rectTransform.offsetMax = Vector2.zero;
+            MenuAtmosphere.Create(canvas);
 
             // Broadcast tag, top left.
             var tag = UIFactory.Rect("BroadcastTag", canvas);
-            UIFactory.Place(tag, new Vector2(0f, 1f), new Vector2(140f, -48f), new Vector2(700f, 30f), new Vector2(0f, 1f));
-            UIFactory.Horizontal(tag, 12f, null, TextAnchor.MiddleLeft);
+            UIFactory.Place(tag, new Vector2(0f, 1f), new Vector2(140f, -52f), new Vector2(700f, 30f), new Vector2(0f, 1f));
+            UIFactory.Horizontal(tag, 12f, null, TextAnchor.MiddleLeft).childForceExpandHeight = false;
             var dot = UIFactory.Panel(tag, "LiveDot", GameColors.Danger, false);
             dot.sprite = UIFactory.CircleSprite;
-            UIFactory.Size(dot, 14f, 14f);
+            UIFactory.Size(dot, 12f, 12f);
             dot.gameObject.AddComponent<UIPulse>().Speed = 4f;
-            var tagText = UIFactory.Text(tag, "LIVE  ·  EMERGENCY BROADCAST  ·  104.7 MHz", 18, GameColors.TextDim, TextAlignmentOptions.Left, FontStyles.Bold);
+            var tagText = UIFactory.Text(tag, "LIVE  ·  EMERGENCY BROADCAST  ·  104.7 MHz", 17, GameColors.TextDim, TextAlignmentOptions.Left, FontStyles.Bold);
             tagText.characterSpacing = 6f;
             UIFactory.Size(tagText, 30f, 640f);
 
-            // Left column: title, form, actions.
-            var column = UIFactory.Rect("Column", canvas);
-            UIFactory.Place(column, new Vector2(0f, 0.5f), new Vector2(140f, -40f), new Vector2(560f, 900f), new Vector2(0f, 0.5f));
-            UIFactory.Vertical(column, 12f, null, TextAnchor.MiddleLeft);
-
-            var title = UIFactory.Text(column, "DEAD\n<color=#FF7A1A>FREQUENCY</color>", 100, GameColors.Text, TextAlignmentOptions.BottomLeft, FontStyles.Bold);
-            title.textWrappingMode = TextWrappingModes.NoWrap;
-            title.lineSpacing = -22f;
-            title.characterSpacing = 2f;
-            UIFactory.Size(title, 206f);
-            var ruleRow = UIFactory.Rect("RuleRow", column);
-            UIFactory.Size(ruleRow, 4f);
-            var rule = UIFactory.Panel(ruleRow, "Rule", GameColors.Accent, false);
-            UIFactory.Place(rule.rectTransform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(120f, 4f), new Vector2(0f, 0.5f));
-            var subtitle = UIFactory.Text(column, "CO-OP ZOMBIE SURVIVAL  ·  1-4 PLAYERS", 21, GameColors.TextDim, TextAlignmentOptions.Left, FontStyles.Bold);
+            // Logo.
+            var logo = UIFactory.Rect("Logo", canvas);
+            UIFactory.Place(logo, new Vector2(0f, 1f), new Vector2(140f, -120f), new Vector2(760f, 300f), new Vector2(0f, 1f));
+            var waves = HudWidgets.Icon(logo, UIIcons.Get("menu_waves"), GameColors.Accent, 46f);
+            UIFactory.Place(waves.rectTransform, new Vector2(0f, 1f), new Vector2(0f, -14f), new Vector2(46f, 46f), new Vector2(0f, 1f));
+            waves.gameObject.AddComponent<UIPulse>().Speed = 1.6f;
+            var dead = UIFactory.Text(logo, "DEAD", 118, GameColors.Text, TextAlignmentOptions.TopLeft, FontStyles.Bold);
+            dead.characterSpacing = 6f;
+            UIFactory.Place(dead.rectTransform, new Vector2(0f, 1f), new Vector2(60f, 8f), new Vector2(700f, 130f), new Vector2(0f, 1f));
+            var frequency = UIFactory.Text(logo, "FREQUENCY", 118, GameColors.Accent, TextAlignmentOptions.TopLeft, FontStyles.Bold);
+            frequency.characterSpacing = 2f;
+            UIFactory.Place(frequency.rectTransform, new Vector2(0f, 1f), new Vector2(-4f, -94f), new Vector2(760f, 130f), new Vector2(0f, 1f));
+            LogoGlitch.Attach(frequency);
+            var wave = SignalWave.Create(logo, 64, 470f, 26f, new Color(1f, 0.48f, 0.1f, 0.8f));
+            UIFactory.Place((RectTransform)wave.transform, new Vector2(0f, 1f), new Vector2(0f, -238f), new Vector2(470f, 26f), new Vector2(0f, 0.5f));
+            var subtitle = UIFactory.Text(logo, "CO-OP ZOMBIE SURVIVAL  ·  1-4 PLAYERS", 19, GameColors.TextDim, TextAlignmentOptions.TopLeft, FontStyles.Bold);
             subtitle.characterSpacing = 6f;
-            UIFactory.Size(subtitle, 36f);
-            UIFactory.Size(UIFactory.Rect("Spacer", column), 10f);
+            UIFactory.Place(subtitle.rectTransform, new Vector2(0f, 1f), new Vector2(0f, -266f), new Vector2(700f, 30f), new Vector2(0f, 1f));
 
-            UIFactory.Label(column, "SURVIVOR NAME");
-            m_Name = UIFactory.InputField(column, "Enter your name", PlayerPrefs.GetString(PrefName, "Survivor"),
-                TMP_InputField.ContentType.Standard, GameConstants.MaxPlayerNameLength);
+            // Main list.
+            m_Menu = UIFactory.Rect("Menu", canvas);
+            m_PanelHome = new Vector2(124f, -440f);
+            UIFactory.Place(m_Menu, new Vector2(0f, 1f), m_PanelHome, new Vector2(620f, 6 * MenuWidgets.RowHeight + 5 * 2f), new Vector2(0f, 1f));
+            UIFactory.Vertical(m_Menu, 2f, null, TextAnchor.UpperLeft);
+            m_MenuGroup = m_Menu.gameObject.AddComponent<CanvasGroup>();
 
-            var row = UIFactory.Rect("AddressRow", column);
-            UIFactory.Size(row, 86f);
-            UIFactory.Horizontal(row, 14f).childForceExpandWidth = true;
-            var ipColumn = UIFactory.Rect("IP", row);
-            UIFactory.Vertical(ipColumn, 6f);
-            UIFactory.Size(ipColumn, -1f, -1f, 3f);
-            UIFactory.Label(ipColumn, "SERVER IP");
-            m_Address = UIFactory.InputField(ipColumn, GameConstants.DefaultAddress, PlayerPrefs.GetString(PrefAddress, GameConstants.DefaultAddress));
-            var portColumn = UIFactory.Rect("Port", row);
-            UIFactory.Vertical(portColumn, 6f);
-            UIFactory.Size(portColumn, -1f, -1f, 1f);
-            UIFactory.Label(portColumn, "PORT");
-            m_Port = UIFactory.InputField(portColumn, GameConstants.DefaultPort.ToString(),
-                PlayerPrefs.GetString(PrefPort, GameConstants.DefaultPort.ToString()), TMP_InputField.ContentType.IntegerNumber, 5);
+            BuildFields();
+            var hostPanel = BuildPanel(canvas, "HOST GAME", "Your PC runs the server and you play on it. Friends on the same network join with your IP address.",
+                "START HOSTING", Host, panel => PortRow(panel, false));
+            var joinPanel = BuildPanel(canvas, "JOIN GAME", "Connect to a friend who is hosting. Ask them for the IP address shown in their lobby.",
+                "CONNECT", Join, panel => PortRow(panel, true));
+            var serverPanel = BuildPanel(canvas, "DEDICATED SERVER", "Run only the server in this window. Players join it from their own PCs; nobody plays here.",
+                "START SERVER", Server, panel => PortRow(panel, false));
 
-            UIFactory.Size(UIFactory.Rect("Spacer", column), 10f);
-            UIFactory.Button(column, "HOST GAME", Host, GameColors.AccentDark);
-            UIFactory.Button(column, "JOIN GAME", Join);
-            var small = UIFactory.Rect("SmallRow", column);
-            UIFactory.Size(small, 62f);
-            UIFactory.Horizontal(small, 12f).childForceExpandWidth = true;
-            UIFactory.Button(small, "SERVER", Server, null, 22);
-            UIFactory.Button(small, "SETTINGS", () => m_Settings.Open(), null, 22);
-            UIFactory.Button(small, "QUIT", Quit, null, 22);
+            m_FirstRow = MenuWidgets.Row(m_Menu, "HOST GAME", "Start a game on this PC; friends join you", "menu_host", () => OpenPanel(hostPanel), true);
+            MenuWidgets.Row(m_Menu, "JOIN GAME", "Connect to a host by IP address", "menu_join", () => OpenPanel(joinPanel));
+            MenuWidgets.Row(m_Menu, "DEDICATED SERVER", "Host without playing", "menu_server", () => OpenPanel(serverPanel));
+            MenuWidgets.Row(m_Menu, "HOW TO PLAY", "The goal of a run and the controls", "menu_guide", OpenGuide);
+            MenuWidgets.Row(m_Menu, "SETTINGS", "Audio, display and graphics", "menu_settings", () => m_Settings.Open());
+            MenuWidgets.Row(m_Menu, "QUIT", "Back to the desktop", "menu_quit", Quit);
 
-            m_Status = UIFactory.Text(column, "Host to play on this PC, or Join a host's IP address.", 19, GameColors.TextDim);
-            UIFactory.Size(m_Status, 52f);
+            m_Status = UIFactory.Text(canvas, string.Empty, 19, GameColors.TextDim, TextAlignmentOptions.TopLeft, FontStyles.Bold);
+            UIFactory.Place(m_Status.rectTransform, new Vector2(0f, 1f), new Vector2(144f, -930f), new Vector2(620f, 30f), new Vector2(0f, 1f));
 
-            var version = UIFactory.Text(canvas, $"v{GameConstants.GameVersion}  ·  Unity Netcode for GameObjects", 17, GameColors.TextDim, TextAlignmentOptions.BottomRight);
-            UIFactory.Place(version.rectTransform, new Vector2(1f, 0f), new Vector2(-40f, 28f), new Vector2(600f, 30f));
-
-            var briefing = BuildBriefing(canvas);
+            BuildProfileChip(canvas);
+            BuildBottomBar(canvas);
+            BuildGuide(canvas);
             BuildConnectingOverlay(canvas);
             BuildPopup(canvas);
-            m_Settings = SettingsPanel.Create(canvas);
+            m_Settings = SettingsPanel.Create(canvas, () =>
+            {
+                if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(m_FirstRow.gameObject);
+            });
 
-            // Entrance: the menu column slides in from the left, the briefing from the right.
-            Enter(column, new Vector2(-90f, 0f), 0.05f);
-            Enter(tag, new Vector2(0f, 30f), 0.2f);
-            Enter(briefing, new Vector2(90f, 0f), 0.3f);
-            UITween.Scale(title.transform, new Vector3(1.08f, 1.08f, 1f), Vector3.one, 0.8f, UITween.Ease.OutCubic, 0.05f);
+            // Entrance.
+            Enter(tag, new Vector2(0f, 30f), 0.05f);
+            Enter(logo, new Vector2(-70f, 0f), 0.1f);
+            Enter(m_Menu, new Vector2(-70f, 0f), 0.25f);
+            UITween.Scale(dead.transform, new Vector3(1.06f, 1.06f, 1f), Vector3.one, 0.8f, UITween.Ease.OutCubic, 0.1f);
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(m_FirstRow.gameObject);
         }
 
         static void Enter(RectTransform target, Vector2 offset, float delay)
@@ -269,27 +348,173 @@ namespace DeadFrequency.UI
             UITween.Appear(target, target.anchoredPosition, offset, 0.6f, delay);
         }
 
-        static RectTransform BuildBriefing(Transform canvas)
+        /// <summary>The address and port fields live once and move into whichever panel is open.</summary>
+        void BuildFields()
         {
-            var card = UIFactory.Panel(canvas, "Briefing", new Color(0.05f, 0.055f, 0.065f, 0.82f));
-            UIFactory.Place(card.rectTransform, new Vector2(1f, 0f), new Vector2(-40f, 80f), new Vector2(560f, 330f), new Vector2(1f, 0f));
-            UIFactory.Shadow(card.rectTransform, 14f, 0.35f);
-            UIFactory.Vertical(card, 10f, new RectOffset(32, 32, 26, 24));
+            var holder = UIFactory.Rect("Fields", transform);
+            m_Address = UIFactory.InputField(holder, GameConstants.DefaultAddress, PlayerPrefs.GetString(PrefAddress, GameConstants.DefaultAddress));
+            m_Port = UIFactory.InputField(holder, GameConstants.DefaultPort.ToString(),
+                PlayerPrefs.GetString(PrefPort, GameConstants.DefaultPort.ToString()), TMP_InputField.ContentType.IntegerNumber, 5);
+            holder.gameObject.SetActive(false); // values only; each panel shows its own copy
+        }
 
-            var heading = UIFactory.Text(card.transform, "// INCOMING TRANSMISSION", 19, GameColors.Accent, TextAlignmentOptions.Left, FontStyles.Bold);
-            heading.characterSpacing = 4f;
-            UIFactory.Size(heading, 28f);
-            var body = UIFactory.Text(card.transform,
-                "Halden Crossing has fallen. The military will only answer a working radio.\n\n" +
-                "<color=#FF7A1A>01</color>  Weapons fire on their own. Keep moving.\n" +
-                "<color=#FF7A1A>02</color>  Scavenge parts from the gas station and stores.\n" +
-                "<color=#FF7A1A>03</color>  Deliver the right parts to the camp stations.\n" +
-                "<color=#FF7A1A>04</color>  Send 3 signals, then hold the helipad.",
-                19, GameColors.Text);
-            UIFactory.Size(body, 200f);
-            var controls = UIFactory.Text(card.transform, "WASD move  ·  SPACE dash  ·  E interact  ·  F craft  ·  Q drop", 16, GameColors.TextDim, TextAlignmentOptions.Left, FontStyles.Italic);
-            UIFactory.Size(controls, 30f);
-            return card.rectTransform;
+        void PortRow(RectTransform panel, bool withAddress)
+        {
+            var row = UIFactory.Rect("Fields", panel);
+            UIFactory.Size(row, 86f);
+            UIFactory.Horizontal(row, 14f).childForceExpandWidth = true;
+            if (withAddress)
+            {
+                var ip = UIFactory.Rect("IP", row);
+                UIFactory.Vertical(ip, 6f);
+                UIFactory.Size(ip, -1f, -1f, 3f);
+                UIFactory.Label(ip, "SERVER IP");
+                // Each panel gets its own field object but they share text through the master fields.
+                var field = UIFactory.InputField(ip, GameConstants.DefaultAddress, m_Address.text);
+                field.onValueChanged.AddListener(v => m_Address.text = v);
+            }
+            var port = UIFactory.Rect("Port", row);
+            UIFactory.Vertical(port, 6f);
+            UIFactory.Size(port, -1f, -1f, withAddress ? 1f : 4f);
+            UIFactory.Label(port, withAddress ? "PORT" : "PORT  ·  ADVANCED");
+            var portField = UIFactory.InputField(port, GameConstants.DefaultPort.ToString(), m_Port.text, TMP_InputField.ContentType.IntegerNumber, 5);
+            portField.onValueChanged.AddListener(v => m_Port.text = v);
+        }
+
+        RectTransform BuildPanel(Transform canvas, string title, string description, string action, Action onAction, Action<RectTransform> fields)
+        {
+            var panel = UIFactory.Rect("Panel " + title, canvas);
+            UIFactory.Place(panel, new Vector2(0f, 1f), m_PanelHome, new Vector2(600f, 430f), new Vector2(0f, 1f));
+            UIFactory.Vertical(panel, 14f, new RectOffset(20, 0, 4, 0), TextAnchor.UpperLeft);
+            panel.gameObject.AddComponent<CanvasGroup>();
+
+            var back = UIFactory.Rect("Back", panel);
+            UIFactory.Size(back, 34f);
+            var backButton = back.gameObject.AddComponent<Button>();
+            var backHit = back.gameObject.AddComponent<Image>();
+            backHit.color = Color.clear;
+            backButton.targetGraphic = backHit;
+            var backText = UIFactory.Text(back, "<  BACK", 18, GameColors.TextDim, TextAlignmentOptions.Left, FontStyles.Bold);
+            backText.characterSpacing = 5f;
+            UIFactory.Stretch(backText.rectTransform);
+            backButton.onClick.AddListener(() => { View.Audio.AudioService.Play(View.Audio.Sfx.Click, 0.6f, 0f); ClosePanel(); });
+            var backFx = back.gameObject.AddComponent<ButtonFx>();
+            backFx.Label = backText;
+            backFx.LabelNormal = GameColors.TextDim;
+            backFx.LabelHover = GameColors.Accent;
+
+            var heading = UIFactory.Text(panel, title, 52, GameColors.Text, TextAlignmentOptions.Left, FontStyles.Bold);
+            heading.characterSpacing = 3f;
+            UIFactory.Size(heading, 58f);
+            var desc = UIFactory.Text(panel, description, 20, GameColors.TextDim, TextAlignmentOptions.TopLeft);
+            UIFactory.Size(desc, 56f);
+            fields(panel);
+            UIFactory.Size(UIFactory.Rect("Spacer", panel), 6f);
+            var go = UIFactory.Button(panel, action, onAction, GameColors.AccentDark, 26);
+            UIFactory.Size(go, 66f);
+
+            panel.gameObject.SetActive(false);
+            return panel;
+        }
+
+        void BuildProfileChip(Transform canvas)
+        {
+            var chip = UIFactory.Panel(canvas, "Profile", new Color(0.05f, 0.055f, 0.065f, 0.82f));
+            UIFactory.Place(chip.rectTransform, new Vector2(1f, 1f), new Vector2(-48f, -40f), new Vector2(380f, 76f), new Vector2(1f, 1f));
+            UIFactory.Shadow(chip.rectTransform, 8f, 0.3f);
+
+            var ring = UIFactory.Panel(chip.transform, "Avatar", GameColors.Accent, false);
+            ring.sprite = UIFactory.CircleSprite;
+            ring.raycastTarget = false;
+            UIFactory.Place(ring.rectTransform, new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(52f, 52f), new Vector2(0f, 0.5f));
+            var inner = UIFactory.Panel(ring.transform, "Inner", GameColors.Panel, false);
+            inner.sprite = UIFactory.CircleSprite;
+            inner.raycastTarget = false;
+            UIFactory.Stretch(inner.rectTransform, 3f);
+            var person = HudWidgets.Icon(inner.transform, UIIcons.Get("hud_person"), GameColors.Text, 30f);
+            UIFactory.Place(person.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(30f, 30f));
+
+            var label = UIFactory.Label(chip.transform, "SURVIVOR");
+            UIFactory.Place(label.rectTransform, new Vector2(0f, 1f), new Vector2(80f, -10f), new Vector2(200f, 22f), new Vector2(0f, 1f));
+
+            // The name is an input field styled as plain text: click (or select it) to rename.
+            m_Name = UIFactory.InputField(chip.transform, "Enter your name", PlayerPrefs.GetString(PrefName, "Survivor"),
+                TMP_InputField.ContentType.Standard, GameConstants.MaxPlayerNameLength);
+            var nameRt = (RectTransform)m_Name.transform;
+            nameRt.anchorMin = nameRt.anchorMax = new Vector2(0f, 0f);
+            nameRt.pivot = new Vector2(0f, 0f);
+            nameRt.anchoredPosition = new Vector2(62f, 4f);
+            nameRt.sizeDelta = new Vector2(260f, 42f);
+            m_Name.image.color = new Color(1f, 1f, 1f, 0f);
+            if (m_Name.TryGetComponent(out Outline outline)) outline.enabled = false;
+            m_Name.textComponent.fontSize = 26;
+            m_Name.textComponent.fontStyle = FontStyles.Bold;
+            m_Name.onEndEdit.AddListener(_ => SavePrefs());
+            m_Name.onSelect.AddListener(_ => m_Name.image.color = new Color(1f, 1f, 1f, 0.06f));
+            m_Name.onDeselect.AddListener(_ => m_Name.image.color = new Color(1f, 1f, 1f, 0f));
+
+            var edit = HudWidgets.Icon(chip.transform, UIIcons.Get("menu_edit"), GameColors.TextDim, 20f);
+            UIFactory.Place(edit.rectTransform, new Vector2(1f, 0.5f), new Vector2(-20f, -6f), new Vector2(20f, 20f), new Vector2(1f, 0.5f));
+            Enter(chip.rectTransform, new Vector2(40f, 0f), 0.35f);
+        }
+
+        void BuildBottomBar(Transform canvas)
+        {
+            var rule = UIFactory.Panel(canvas, "BottomRule", new Color(1f, 1f, 1f, 0.07f), false);
+            rule.raycastTarget = false;
+            rule.rectTransform.anchorMin = new Vector2(0f, 0f);
+            rule.rectTransform.anchorMax = new Vector2(1f, 0f);
+            rule.rectTransform.pivot = new Vector2(0.5f, 0f);
+            rule.rectTransform.offsetMin = new Vector2(140f, 86f);
+            rule.rectTransform.offsetMax = new Vector2(-48f, 87f);
+
+            var ticker = RadioTicker.Create(canvas, Transmissions);
+            UIFactory.Place((RectTransform)ticker.transform, new Vector2(0f, 0f), new Vector2(140f, 44f), new Vector2(1100f, 32f), new Vector2(0f, 0.5f));
+
+            var hints = UIFactory.Rect("KeyHints", canvas);
+            UIFactory.Place(hints, new Vector2(1f, 0f), new Vector2(-48f, 44f), new Vector2(620f, 32f), new Vector2(1f, 0.5f));
+            var h = UIFactory.Horizontal(hints, 26f, null, TextAnchor.MiddleRight);
+            h.childForceExpandWidth = false;
+            h.childControlWidth = true;
+            MenuWidgets.KeyHint(hints, "↑↓", "SELECT");
+            MenuWidgets.KeyHint(hints, "ENTER", "CONFIRM");
+            MenuWidgets.KeyHint(hints, "ESC", "BACK");
+
+            var version = UIFactory.Text(canvas, $"v{GameConstants.GameVersion}  ·  NETCODE FOR GAMEOBJECTS", 14, new Color(1f, 1f, 1f, 0.3f), TextAlignmentOptions.BottomRight, FontStyles.Bold);
+            version.characterSpacing = 3f;
+            UIFactory.Place(version.rectTransform, new Vector2(1f, 0f), new Vector2(-48f, 98f), new Vector2(600f, 22f), new Vector2(1f, 0f));
+        }
+
+        void BuildGuide(Transform canvas)
+        {
+            var card = UIFactory.Modal(canvas, "HowToPlay", new Vector2(1000f, 640f), out m_Guide);
+            UIFactory.Vertical(card, 12f, new RectOffset(56, 56, 50, 40));
+            card.Find("Accent").gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            var title = UIFactory.Text(card, "HOW TO PLAY", 52, GameColors.Text, TextAlignmentOptions.Left, FontStyles.Bold);
+            UIFactory.Size(title, 60f);
+            var goal = UIFactory.Text(card,
+                "<color=#FF7A1A>01</color>  Weapons fire on their own. Keep moving and level up together.\n" +
+                "<color=#FF7A1A>02</color>  Scavenge parts from the gas station and the stores.\n" +
+                "<color=#FF7A1A>03</color>  Deliver the parts each camp station asks for.\n" +
+                "<color=#FF7A1A>04</color>  Send 3 radio signals, then hold the helipad until the helicopter lands.",
+                22, GameColors.Text, TextAlignmentOptions.TopLeft);
+            goal.lineSpacing = 24f;
+            UIFactory.Size(goal, 170f);
+            UIFactory.Section(card, "CONTROLS");
+            var keys = UIFactory.Rect("Keys", card);
+            UIFactory.Size(keys, 160f);
+            var grid = keys.gameObject.AddComponent<GridLayoutGroup>();
+            grid.cellSize = new Vector2(280f, 44f);
+            grid.spacing = new Vector2(16f, 12f);
+            foreach (var (k, l) in new[] { ("WASD", "MOVE"), ("SPACE", "DASH"), ("E", "PICK UP / DELIVER"), ("F", "HOLD: CRAFT / REVIVE"), ("Q", "DROP"), ("F1", "NETWORK STATS") })
+                MenuWidgets.KeyHint(keys, k, l);
+            var footer = UIFactory.Rect("Footer", card);
+            UIFactory.Size(footer, 62f);
+            var fh = UIFactory.Horizontal(footer, 0f, null, TextAnchor.MiddleRight);
+            fh.childForceExpandWidth = false;
+            var close = UIFactory.Button(footer, "GOT IT", CloseGuide, GameColors.AccentDark);
+            UIFactory.Size(close, 62f, 260f);
+            m_Guide.SetActive(false);
         }
 
         void BuildConnectingOverlay(Transform canvas)
