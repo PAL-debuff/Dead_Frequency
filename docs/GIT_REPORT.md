@@ -1,16 +1,16 @@
 # Git report — Dead Frequency
 
 Repository: <https://github.com/PAL-debuff/2D-Multiplayer-Game>  
-Report for `main` generated on 2026-12-11 by `tools/git_report.py`.
+Report for `main` generated on 2026-12-13 by `tools/git_report.py`.
 
 ## Summary
 
 | | |
 |---|---|
-| Commits on `main` | 54 (45 changes + 9 merges) |
-| First / last commit | 2026-11-27 / 2026-12-11 |
-| Authors | PAL-debuff (54) |
-| Commit types | feat 27, docs 5, test 4, chore 3, fix 3, other 2, tools 1 |
+| Commits on `main` | 56 (47 changes + 9 merges) |
+| First / last commit | 2026-11-27 / 2026-12-13 |
+| Authors | PAL-debuff (56) |
+| Commit types | feat 27, docs 6, test 4, other 3, chore 3, fix 3, tools 1 |
 
 ## Branching model
 
@@ -21,7 +21,7 @@ Report for `main` generated on 2026-12-11 by `tools/git_report.py`.
 
 Commit messages follow *Conventional Commits* (`feat(scope): …`, `fix(scope): …`, `docs: …`, `test: …`).
 
-Remote branches: `develop`, `feature/android`, `main`
+Remote branches: `develop`, `feature/android`, `feature/art-pass`, `feature/combat-core`, `feature/project-setup`, `feature/server-audio-polish`, `feature/supplies-delivery`, `feature/ui-settings-polish`, `main`
 
 ## Merges
 
@@ -42,7 +42,7 @@ Remote branches: `develop`, `feature/android`, `main`
 | Week | Commits |
 |---|---|
 | 1 | 45 |
-| 3 | 9 |
+| 3 | 11 |
 
 ## All commits (oldest first)
 
@@ -102,3 +102,5 @@ Remote branches: `develop`, `feature/android`, `main`
 | 2026-12-11 | [`d2c1359`](https://github.com/PAL-debuff/2D-Multiplayer-Game/commit/d2c1359) | PAL-debuff | feat(fx): sparkle on item pickup and on each part delivered |
 | 2026-12-11 | [`3ece95d`](https://github.com/PAL-debuff/2D-Multiplayer-Game/commit/3ece95d) | PAL-debuff | docs: 7-minute presentation, slide deck, data schema, submission checklist, git report tool |
 | 2026-12-11 | [`a1328dc`](https://github.com/PAL-debuff/2D-Multiplayer-Game/commit/a1328dc) | PAL-debuff | merge: pickup/delivery particles, presentation, slides and submission docs |
+| 2026-12-11 | [`0fb31f6`](https://github.com/PAL-debuff/2D-Multiplayer-Game/commit/0fb31f6) | PAL-debuff | docs: git report for the submission |
+| 2026-12-13 | [`1b89d75`](https://github.com/PAL-debuff/2D-Multiplayer-Game/commit/1b89d75) | PAL-debuff | UI overhaul: commercial-style HUD, cards, menus and feedback |
