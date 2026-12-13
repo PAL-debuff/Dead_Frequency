@@ -58,6 +58,8 @@ namespace DeadFrequency.UI
             get { try { return PlayerPrefs.GetInt(SeenKey, 0) == 0; } catch { return false; } }
         }
 
+        public bool IsOpen => m_Root != null && m_Root.activeSelf;
+
         public void Open()
         {
             m_Page = 0;
