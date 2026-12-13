@@ -67,15 +67,19 @@ namespace DeadFrequency.Controller.Interaction
         public override string GetWorldLabel()
         {
             m_Builder.Clear();
-            m_Builder.Append("<b>").Append(StationName(m_Station)).Append("</b>\n<size=70%>");
             var orders = OrderManager.Instance;
-            if (orders != null && orders.TryGetOrder(m_Station, out var order))
+            OrderState order = default;
+            bool open = orders != null && orders.TryGetOrder(m_Station, out order);
+            // Idle stations stay quiet (dim name only); an open request is bright and lists its parts.
+            m_Builder.Append(open ? "<b>" : "<b><color=#B9B3A8>").Append(StationName(m_Station)).Append(open ? "</b>" : "</color></b>");
+            if (open)
+            {
+                m_Builder.Append("\n<size=70%>");
                 OrderManager.AppendRecipe(m_Builder, order);
+                m_Builder.Append("</size>");
+            }
             else if (m_Station == StationType.Generator && orders != null && orders.TurretsActive)
-                m_Builder.Append("<color=#5DD16B>ONLINE</color>");
-            else
-                m_Builder.Append("<color=#5A5752>no request</color>");
-            m_Builder.Append("</size>");
+                m_Builder.Append("\n<size=70%><color=#5DD16B>ONLINE</color></size>");
             return m_Builder.ToString();
         }
     }

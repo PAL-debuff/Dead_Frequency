@@ -32,6 +32,7 @@ namespace DeadFrequency.UI
             public TextMeshProUGUI Status;
             public Image StatusPill;
             public GameObject Mvp;
+            public CanvasGroup Group;
         }
 
         GameObject m_Root;
@@ -41,6 +42,7 @@ namespace DeadFrequency.UI
         TextMeshProUGUI m_Title;
         TextMeshProUGUI m_Reason;
         readonly TextMeshProUGUI[] m_StatValues = new TextMeshProUGUI[4];
+        readonly CanvasGroup[] m_StatCards = new CanvasGroup[4];
         readonly Row[] m_Rows = new Row[MaxRows];
         TextMeshProUGUI m_Footer;
         Button m_ReturnButton;
@@ -66,6 +68,12 @@ namespace DeadFrequency.UI
             float ease = 1f - Mathf.Pow(1f - t, 3f);
             m_Group.alpha = ease;
             m_Title.transform.localScale = Vector3.one * Mathf.Lerp(1.25f, 1f, ease);
+            float elapsed = Time.unscaledTime - m_ShownAt;
+
+            // Stat cards rise in one after another, then their numbers count up.
+            for (int c = 0; c < m_StatCards.Length; c++)
+                Reveal(m_StatCards[c], elapsed - (0.3f + 0.08f * c));
+            float count = UITween.Evaluate(UITween.Ease.OutCubic, Mathf.Clamp01((elapsed - 0.45f) / 1.2f));
 
             bool victory = flow.Result == MatchResult.Victory;
             Color tone = victory ? GameColors.Success : GameColors.Danger;
@@ -93,16 +101,30 @@ namespace DeadFrequency.UI
                 totalKills += k;
                 if (k > bestKills) { bestKills = k; mvp = p; }
             }
-            m_StatValues[0].text = $"{seconds / 60:00}:{seconds % 60:00}";
-            m_StatValues[1].text = (TeamProgression.Instance != null ? TeamProgression.Instance.Level : 1).ToString();
-            m_StatValues[2].text = $"{(OrderManager.Instance != null ? OrderManager.Instance.Signals : 0)}<size=60%><color=#9A968F> / {OrderManager.SignalsRequired}</color></size>";
-            m_StatValues[3].text = totalKills.ToString();
+            int shownSeconds = Mathf.RoundToInt(seconds * count);
+            m_StatValues[0].text = $"{shownSeconds / 60:00}:{shownSeconds % 60:00}";
+            m_StatValues[1].text = Mathf.Max(1, Mathf.RoundToInt((TeamProgression.Instance != null ? TeamProgression.Instance.Level : 1) * count)).ToString();
+            m_StatValues[2].text = $"{Mathf.RoundToInt((OrderManager.Instance != null ? OrderManager.Instance.Signals : 0) * count)}<size=60%><color=#9A968F> / {OrderManager.SignalsRequired}</color></size>";
+            m_StatValues[3].text = Mathf.RoundToInt(totalKills * count).ToString();
 
             int i = 0;
+            int rows = Mathf.Min(MaxRows, PlayerIdentity.All.Count);
+            float mvpAt = 0.75f + 0.1f * rows + 0.35f;
             foreach (var p in PlayerIdentity.All)
             {
                 if (i >= MaxRows) break;
-                FillRow(m_Rows[i++], p, p == mvp && bestKills > 0 && PlayerIdentity.All.Count > 1);
+                var row = m_Rows[i];
+                float rowAt = 0.75f + 0.1f * i;
+                Reveal(row.Group, elapsed - rowAt);
+                float rowCount = UITween.Evaluate(UITween.Ease.OutCubic, Mathf.Clamp01((elapsed - rowAt - 0.1f) / 1f));
+                FillRow(row, p, p == mvp && bestKills > 0 && PlayerIdentity.All.Count > 1, rowCount);
+                if (row.Mvp.activeSelf)
+                {
+                    float m = Mathf.Clamp01((elapsed - mvpAt) / 0.45f);
+                    row.Mvp.transform.localScale = Vector3.one * UITween.Evaluate(UITween.Ease.OutBack, m);
+                    row.Mvp.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(-25f, -6f, m));
+                }
+                i++;
             }
             for (; i < MaxRows; i++) m_Rows[i].Root.SetActive(false);
 
@@ -115,7 +137,15 @@ namespace DeadFrequency.UI
                 : "Waiting for the host to return to the lobby...";
         }
 
-        static void FillRow(Row row, PlayerIdentity p, bool mvp)
+        /// <summary>Fade and settle an element in once its delay has passed (t = seconds since its start).</summary>
+        static void Reveal(CanvasGroup group, float t)
+        {
+            float k = Mathf.Clamp01(t / 0.35f);
+            group.alpha = k;
+            group.transform.localScale = Vector3.one * Mathf.Lerp(0.94f, 1f, UITween.Evaluate(UITween.Ease.OutBack, k));
+        }
+
+        static void FillRow(Row row, PlayerIdentity p, bool mvp, float count)
         {
             row.Root.SetActive(true);
             var stats = p.GetComponent<PlayerStats>();
@@ -125,8 +155,8 @@ namespace DeadFrequency.UI
             row.Name.text = p.DisplayName.Value.ToString();
             row.Name.color = color;
             row.Role.text = CharacterCatalog.Get(p.Character.Value).Name.ToUpperInvariant();
-            row.Kills.text = stats.Kills.ToString();
-            row.Damage.text = stats.DamageDealt.ToString("N0");
+            row.Kills.text = Mathf.RoundToInt(stats.Kills * count).ToString();
+            row.Damage.text = Mathf.RoundToInt(stats.DamageDealt * count).ToString("N0");
             bool alive = health.Life == PlayerLifeState.Alive;
             row.Status.text = alive ? "ALIVE" : "DOWN";
             row.StatusPill.color = alive ? new Color(0.36f, 0.82f, 0.42f, 0.22f) : new Color(0.9f, 0.25f, 0.23f, 0.22f);
@@ -173,10 +203,11 @@ namespace DeadFrequency.UI
             for (int i = 0; i < labels.Length; i++)
             {
                 var card = UIFactory.Panel(stats, labels[i], new Color(0.12f, 0.13f, 0.15f, 1f));
+                m_StatCards[i] = card.gameObject.AddComponent<CanvasGroup>();
                 UIFactory.Vertical(card, 2f, new RectOffset(24, 24, 20, 18), TextAnchor.MiddleLeft);
                 var label = UIFactory.Label(card.transform, labels[i]);
                 UIFactory.Size(label, 24f);
-                m_StatValues[i] = UIFactory.Text(card.transform, "0", 52, GameColors.Text, TextAlignmentOptions.Left, FontStyles.Bold);
+                m_StatValues[i] = UIFactory.Text(card.transform, "0", 56, GameColors.Text, TextAlignmentOptions.Left, FontStyles.Bold);
                 UIFactory.Size(m_StatValues[i], 62f);
             }
             UIFactory.Size(UIFactory.Rect("Spacer", column), 8f);
@@ -228,7 +259,7 @@ namespace DeadFrequency.UI
         {
             var bg = UIFactory.Panel(column, "Row", new Color(0.12f, 0.13f, 0.15f, 1f));
             UIFactory.Size(bg, 70f);
-            var row = new Row { Root = bg.gameObject };
+            var row = new Row { Root = bg.gameObject, Group = bg.gameObject.AddComponent<CanvasGroup>() };
 
             row.Strip = UIFactory.Panel(bg.transform, "Strip", Color.white);
             var strip = row.Strip.rectTransform;
@@ -256,8 +287,9 @@ namespace DeadFrequency.UI
             row.Status = Cell(row.StatusPill.transform, 0f, 1f, 18f, TextAlignmentOptions.Center);
 
             var mvp = UIFactory.Panel(bg.transform, "Mvp", GameColors.Accent);
-            UIFactory.Place(mvp.rectTransform, new Vector2(0.42f, 0.5f), Vector2.zero, new Vector2(64f, 28f));
-            var mvpText = UIFactory.Text(mvp.transform, "MVP", 16, GameColors.Background, TextAlignmentOptions.Center, FontStyles.Bold);
+            UIFactory.Place(mvp.rectTransform, new Vector2(0.42f, 0.5f), Vector2.zero, new Vector2(84f, 34f));
+            var mvpText = UIFactory.Text(mvp.transform, "MVP", 20, GameColors.Background, TextAlignmentOptions.Center, FontStyles.Bold);
+            mvpText.characterSpacing = 4f;
             UIFactory.Stretch(mvpText.rectTransform);
             row.Mvp = mvp.gameObject;
             return row;

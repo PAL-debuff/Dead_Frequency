@@ -23,7 +23,8 @@ namespace DeadFrequency.UI
         TextMeshProUGUI m_Countdown;
         TextMeshProUGUI m_Banner;
         TextMeshProUGUI m_Ping;
-        TextMeshProUGUI m_DashText;
+        Image m_TimerBorder;
+        int m_LastSecond = -1;
         TextMeshProUGUI m_DebugText;
         GameObject m_DebugPanel;
         GameObject m_PauseMenu;
@@ -63,17 +64,26 @@ namespace DeadFrequency.UI
                     if (n != m_LastCountdown)
                     {
                         m_LastCountdown = n;
-                        m_Countdown.transform.localScale = Vector3.one * 1.4f;
+                        UITween.Scale(m_Countdown.transform, Vector3.one * 1.8f, Vector3.one, 0.45f);
                     }
-                    m_Countdown.transform.localScale = Vector3.Lerp(m_Countdown.transform.localScale, Vector3.one, Time.deltaTime * 8f);
                     m_Timer.text = FormatTime(flow.MatchSeconds);
                     m_Banner.text = "GET READY";
                     break;
                 case GameState.Playing:
                     m_Countdown.gameObject.SetActive(false);
                     m_Timer.text = FormatTime(remaining);
-                    m_Timer.color = flow.EvacCalled ? GameColors.Success : remaining < 60f ? GameColors.Danger : GameColors.Text;
+                    var tone = flow.EvacCalled ? GameColors.Success : remaining < 60f ? GameColors.Danger : GameColors.Text;
+                    m_Timer.color = tone;
+                    m_TimerBorder.color = flow.EvacCalled ? new Color(tone.r, tone.g, tone.b, 0.7f)
+                        : remaining < 60f ? new Color(tone.r, tone.g, tone.b, 0.4f + 0.3f * Mathf.Sin(Time.time * 6f)) : new Color(1f, 1f, 1f, 0.08f);
                     m_Banner.text = flow.EvacCalled ? "HELICOPTER INBOUND" : "SEND 3 RADIO SIGNALS";
+                    int second = Mathf.CeilToInt(remaining);
+                    if (second != m_LastSecond)
+                    {
+                        // The last ten seconds of anything tick visibly.
+                        if (m_LastSecond >= 0 && second <= 10) UITween.Punch(m_Timer.transform, 1.15f, 0.3f);
+                        m_LastSecond = second;
+                    }
                     break;
                 case GameState.GameOver:
                     m_Countdown.gameObject.SetActive(false);
@@ -89,12 +99,6 @@ namespace DeadFrequency.UI
             m_Ping.text = isClient ? $"PING {NetDebug.RttMs} ms" : net.IsHost ? "HOST" : "SERVER";
 
             var local = PlayerIdentity.Local;
-            if (local != null && local.TryGetComponent(out PlayerMovementController movement))
-            {
-                float cd = movement.DashCooldownRemaining;
-                m_DashText.text = cd > 0.05f ? $"DASH  <color=#9A968F>{cd:0.0}s</color>" : "DASH  <color=#5DD16B>READY</color>";
-            }
-            else m_DashText.text = string.Empty;
 
             m_ServerPanel.SetActive(net.IsServer && !net.IsHost);
             if (m_ServerPanel.activeSelf)
@@ -237,14 +241,23 @@ namespace DeadFrequency.UI
             UIFactory.Stretch(m_HurtVignette.rectTransform);
             m_HurtVignette.enabled = false;
 
-            var timerBg = UIFactory.Panel(canvas, "TimerPill", GameColors.Panel);
-            UIFactory.Place(timerBg.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(260f, 96f), new Vector2(0.5f, 1f));
-            m_Timer = UIFactory.Text(timerBg.transform, "10:00", 52, GameColors.Text, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIFactory.Place(m_Timer.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -4f), new Vector2(260f, 64f), new Vector2(0.5f, 1f));
-            m_Banner = UIFactory.Text(timerBg.transform, string.Empty, 16, GameColors.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIFactory.Place(m_Banner.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 6f), new Vector2(260f, 24f), new Vector2(0.5f, 0f));
+            m_TimerBorder = UIFactory.Panel(canvas, "TimerPill", new Color(1f, 1f, 1f, 0.08f));
+            m_TimerBorder.raycastTarget = false;
+            UIFactory.Place(m_TimerBorder.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -22f), new Vector2(264f, 100f), new Vector2(0.5f, 1f));
+            UIFactory.Shadow(m_TimerBorder.rectTransform, 6f, 0.2f);
+            var timerBg = UIFactory.Panel(m_TimerBorder.transform, "Back", new Color(0.05f, 0.055f, 0.06f, 0.9f));
+            timerBg.raycastTarget = false;
+            UIFactory.Stretch(timerBg.rectTransform, 2f);
+            m_Timer = UIFactory.Text(timerBg.transform, "10:00", 62, GameColors.Text, TextAlignmentOptions.Center, FontStyles.Bold);
+            m_Timer.characterSpacing = 4f;
+            UIFactory.Place(m_Timer.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -2f), new Vector2(260f, 68f), new Vector2(0.5f, 1f));
+            m_Banner = UIFactory.Text(timerBg.transform, string.Empty, 15, GameColors.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
+            m_Banner.characterSpacing = 5f;
+            UIFactory.Place(m_Banner.rectTransform, new Vector2(0.5f, 0f), new Vector2(0f, 8f), new Vector2(260f, 22f), new Vector2(0.5f, 0f));
 
-            m_Countdown = UIFactory.Text(canvas, string.Empty, 200, GameColors.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
+            m_Countdown = UIFactory.Text(canvas, string.Empty, 220, GameColors.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
+            m_Countdown.outlineWidth = 0.12f;
+            m_Countdown.outlineColor = new Color32(0, 0, 0, 200);
             UIFactory.Place(m_Countdown.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 80f), new Vector2(1200f, 260f));
 
             m_Ping = UIFactory.Text(canvas, string.Empty, 20, GameColors.TextDim, TextAlignmentOptions.TopRight, FontStyles.Bold);
@@ -253,10 +266,6 @@ namespace DeadFrequency.UI
             m_WaitingBanner = UIFactory.Text(canvas, string.Empty, 34, GameColors.Danger, TextAlignmentOptions.Center, FontStyles.Bold);
             UIFactory.Place(m_WaitingBanner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 220f), new Vector2(1000f, 60f));
             m_WaitingBanner.gameObject.SetActive(false);
-
-            m_DashText = UIFactory.Text(canvas, string.Empty, 24, GameColors.Text, TextAlignmentOptions.BottomLeft, FontStyles.Bold);
-            m_DashText.gameObject.SetActive(!PlatformInfo.IsMobile); // phones show the cooldown on the DASH button
-            UIFactory.Place(m_DashText.rectTransform, new Vector2(0.5f, 0f), new Vector2(300f, 38f), new Vector2(300f, 36f), new Vector2(0f, 0f));
 
             var hint = UIFactory.Text(canvas, "ESC menu  ·  F1 network stats", 16, GameColors.TextDim, TextAlignmentOptions.BottomRight);
             hint.gameObject.SetActive(!PlatformInfo.IsMobile);

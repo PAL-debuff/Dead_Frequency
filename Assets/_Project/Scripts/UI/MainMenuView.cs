@@ -248,11 +248,11 @@ namespace DeadFrequency.UI
             UIFactory.Place(column, new Vector2(0f, 0.5f), new Vector2(140f, -40f), new Vector2(560f, 900f), new Vector2(0f, 0.5f));
             UIFactory.Vertical(column, 12f, null, TextAnchor.MiddleLeft);
 
-            var title = UIFactory.Text(column, "DEAD\n<color=#FF7A1A>FREQUENCY</color>", 92, GameColors.Text, TextAlignmentOptions.BottomLeft, FontStyles.Bold);
+            var title = UIFactory.Text(column, "DEAD\n<color=#FF7A1A>FREQUENCY</color>", 100, GameColors.Text, TextAlignmentOptions.BottomLeft, FontStyles.Bold);
             title.textWrappingMode = TextWrappingModes.NoWrap;
             title.lineSpacing = -22f;
             title.characterSpacing = 2f;
-            UIFactory.Size(title, 190f);
+            UIFactory.Size(title, 206f);
             var ruleRow = UIFactory.Rect("RuleRow", column);
             UIFactory.Size(ruleRow, 4f);
             var rule = UIFactory.Panel(ruleRow, "Rule", GameColors.Accent, false);
@@ -317,14 +317,28 @@ namespace DeadFrequency.UI
             var version = UIFactory.Text(canvas, $"v{GameConstants.GameVersion}  ·  Unity Netcode for GameObjects", 17, GameColors.TextDim, TextAlignmentOptions.BottomRight);
             UIFactory.Place(version.rectTransform, new Vector2(1f, 0f), new Vector2(-40f, 28f), new Vector2(600f, 30f));
 
-            BuildBriefing(canvas);
+            var briefing = BuildBriefing(canvas);
             BuildConnectingOverlay(canvas);
             BuildPopup(canvas);
             m_Settings = SettingsPanel.Create(canvas);
             m_Guide = HowToPlayPanel.Create(canvas);
+
+            // Entrance: the menu column slides in from the left, the briefing from the right.
+            Enter(column, new Vector2(-90f, 0f), 0.05f);
+            Enter(tag, new Vector2(0f, 30f), 0.2f);
+            if (briefing != null) Enter(briefing, new Vector2(90f, 0f), 0.3f);
+            UITween.Scale(title.transform, new Vector3(1.08f, 1.08f, 1f), Vector3.one, 0.8f, UITween.Ease.OutCubic, 0.05f);
         }
 
-        static void BuildBriefing(Transform canvas)
+        static void Enter(RectTransform target, Vector2 offset, float delay)
+        {
+            if (!target.TryGetComponent(out CanvasGroup group)) group = target.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0f;
+            UITween.Fade(group, 0f, 1f, 0.5f, UITween.Ease.OutCubic, delay);
+            UITween.Appear(target, target.anchoredPosition, offset, 0.6f, delay);
+        }
+
+        static RectTransform BuildBriefing(Transform canvas)
         {
             var card = UIFactory.Panel(canvas, "Briefing", new Color(0.05f, 0.055f, 0.065f, 0.82f));
             UIFactory.Place(card.rectTransform, new Vector2(1f, 0f), new Vector2(-40f, 80f), new Vector2(560f, 330f), new Vector2(1f, 0f));
@@ -346,6 +360,7 @@ namespace DeadFrequency.UI
                 ? "Left thumb: move  ·  DASH  ·  GRAB pick up / deliver  ·  HOLD craft / revive  ·  DROP"
                 : "WASD move  ·  SPACE dash  ·  E interact  ·  F craft  ·  Q drop", 16, GameColors.TextDim, TextAlignmentOptions.Left, FontStyles.Italic);
             UIFactory.Size(controls, 30f);
+            return card.rectTransform;
         }
 
         void BuildConnectingOverlay(Transform canvas)
