@@ -222,11 +222,17 @@ namespace DeadFrequency.UI
 
         // ------------------------------------------------------------------ widgets
 
+        /// <summary>Text at or above this size is set in the display face.</summary>
+        public const float DisplayFontThreshold = 34f;
+
         public static TextMeshProUGUI Text(Transform parent, string text, float size, Color color,
             TextAlignmentOptions align = TextAlignmentOptions.Left, FontStyles style = FontStyles.Normal)
         {
             var rt = Rect("Text", parent);
             var tmp = rt.gameObject.AddComponent<TextMeshProUGUI>();
+            // Titles and big numbers use the condensed display face; body copy uses Barlow.
+            var font = size >= DisplayFontThreshold ? UIFonts.Display : UIFonts.Body;
+            if (font != null) tmp.font = font;
             tmp.text = text;
             tmp.fontSize = size;
             tmp.color = color;
@@ -270,7 +276,7 @@ namespace DeadFrequency.UI
             barRt.anchoredPosition = new Vector2(10f, 0f);
             barRt.sizeDelta = new Vector2(0f, 0f);
 
-            var text = Text(image.transform, label, fontSize, primary ? GameColors.Background : GameColors.Text, TextAlignmentOptions.Center, FontStyles.Bold);
+            var text = Text(image.transform, label, fontSize, primary ? GameColors.Background : GameColors.Text, TextAlignmentOptions.Center, FontStyles.Bold).AsDisplay();
             text.characterSpacing = 4f;
             Stretch(text.rectTransform);
 

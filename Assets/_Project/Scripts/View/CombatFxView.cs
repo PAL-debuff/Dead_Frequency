@@ -32,6 +32,8 @@ namespace DeadFrequency.View
         {
             public TextMeshPro Text;
             public float Life;
+            public float MaxLife = 0.7f;
+            public bool Crit;
             public Vector3 Velocity;
             public Color Color;
         }
@@ -194,6 +196,10 @@ namespace DeadFrequency.View
                 var n = m_Numbers[i];
                 if (n.Life <= 0f) continue;
                 n.Life -= dt;
+                // Pop in big, settle, then shrink slightly as it fades.
+                float age = n.MaxLife - n.Life;
+                float pop = age < 0.1f ? Mathf.Lerp(n.Crit ? 1.9f : 1.5f, 1f, age / 0.1f) : Mathf.Lerp(0.85f, 1f, Mathf.Clamp01(n.Life * 3f));
+                n.Text.transform.localScale = Vector3.one * pop;
                 n.Text.transform.position += n.Velocity * dt;
                 n.Velocity *= 1f - 3f * dt;
                 if (cam != null) n.Text.transform.rotation = cam.transform.rotation;
@@ -291,18 +297,22 @@ namespace DeadFrequency.View
                 text.alignment = TextAlignmentOptions.Center;
                 text.fontStyle = FontStyles.Bold;
                 text.rectTransform.sizeDelta = new Vector2(4f, 1.5f);
+                text.textWrappingMode = TextWrappingModes.NoWrap;
+                text.outlineWidth = 0.22f;
+                text.outlineColor = new Color32(20, 12, 8, 230);
                 number = new Number { Text = text };
                 m_Numbers.Add(number);
             }
 
             number.Text.gameObject.SetActive(true);
-            number.Text.text = damage.ToString();
-            number.Text.fontSize = crit ? 6.5f : 4.5f;
-            number.Color = crit ? new Color(1f, 0.85f, 0.2f) : Color.white;
+            number.Text.text = crit ? damage + "!" : damage.ToString();
+            number.Text.fontSize = crit ? 7f : 4.5f;
+            number.Color = crit ? new Color(1f, 0.78f, 0.15f) : new Color(1f, 0.97f, 0.92f);
+            number.Crit = crit;
             number.Text.color = number.Color;
             number.Text.transform.position = position + Random.insideUnitSphere * 0.3f;
             number.Velocity = new Vector3(Random.Range(-0.6f, 0.6f), 2.6f, 0f);
-            number.Life = 0.7f;
+            number.Life = number.MaxLife = crit ? 0.9f : 0.7f;
         }
 
         static void Emit(ParticleSystem system, Vector3 position, int count)

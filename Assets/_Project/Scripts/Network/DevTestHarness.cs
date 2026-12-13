@@ -45,9 +45,13 @@ namespace DeadFrequency.Network
             {
                 Debug.Log($"[Test:{m_Tag}] Scene loaded: {scene.name}");
                 m_GameSceneTime = scene.name == GameConstants.Scenes.Game ? Time.realtimeSinceStartup : -1f;
+                m_LobbySceneTime = scene.name == GameConstants.Scenes.Lobby ? Time.realtimeSinceStartup : -1f;
             };
         }
 
+        float m_LobbySceneTime = -1f;
+        int m_CardsShot;
+        bool m_LobbyShotTaken;
         float m_GameOverAt = -1f;
         bool m_EndShotTaken;
         int m_MenuShot;
@@ -154,6 +158,11 @@ namespace DeadFrequency.Network
             }
 
             CaptureMenuShots();
+            if (!m_LobbyShotTaken && m_LobbySceneTime > 0f && Time.realtimeSinceStartup - m_LobbySceneTime > 2f)
+            {
+                m_LobbyShotTaken = true;
+                Capture($"shot_{m_Tag}_lobby.png");
+            }
             var net = NetworkManager.Singleton;
             if (net == null || !net.IsListening) return;
 
@@ -171,6 +180,9 @@ namespace DeadFrequency.Network
             if (PlayerIdentity.Local != null && PlayerIdentity.Local.TryGetComponent(out PlayerLoadout loadout) &&
                 loadout.PendingUpgrades > 0 && loadout.ClientOffers.Count > 0 && Time.realtimeSinceStartup > m_NextPick)
             {
+                // First offer of the match: let the cards finish animating in and screenshot them before picking.
+                if (m_CardsShot == 0) { m_CardsShot = 1; m_NextPick = Time.realtimeSinceStartup + 0.9f; return; }
+                if (m_CardsShot == 1) { m_CardsShot = 2; Capture($"shot_{m_Tag}_cards.png"); m_NextPick = Time.realtimeSinceStartup + 0.4f; return; }
                 m_NextPick = Time.realtimeSinceStartup + 1.2f;
                 loadout.ChooseUpgradeRpc(loadout.ClientOffers.Serial, (byte)Random.Range(0, loadout.ClientOffers.Count));
             }

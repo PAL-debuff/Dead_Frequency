@@ -18,7 +18,14 @@ namespace DeadFrequency.UI
         sealed class Row
         {
             public GameObject Root;
+            public Image Back;
+            public Image Dashed;
+            public Image Portrait;
+            public Image PortraitIcon;
             public Image Swatch;
+            public GameObject StatusChip;
+            public Image StatusBack;
+            public bool Filled;
             public TextMeshProUGUI Name;
             public TextMeshProUGUI Character;
             public TextMeshProUGUI Status;
@@ -36,6 +43,8 @@ namespace DeadFrequency.UI
         Button m_StartButton;
         Button m_PrevButton;
         Button m_NextButton;
+        RawImage m_Preview;
+        CharacterTurntable m_Turntable;
         LobbyController m_Lobby;
 
         void Start()
@@ -129,22 +138,37 @@ namespace DeadFrequency.UI
             for (int i = 0; i < m_Rows.Length; i++)
             {
                 var row = m_Rows[i];
-                if (i < count)
+                bool filled = i < count;
+                if (filled != row.Filled)
+                {
+                    row.Filled = filled;
+                    row.Back.color = filled ? GameColors.PanelLight : new Color(1f, 1f, 1f, 0.015f);
+                    row.Dashed.gameObject.SetActive(!filled);
+                    row.Portrait.gameObject.SetActive(filled);
+                    row.Swatch.gameObject.SetActive(filled);
+                    row.StatusChip.SetActive(filled);
+                    if (filled) UITween.Appear((RectTransform)row.Root.transform.GetChild(0), Vector2.zero, new Vector2(-60f, 0f), 0.4f);
+                }
+                if (filled)
                 {
                     var p = m_Lobby.Players[i];
                     bool isMe = net != null && p.ClientId == net.LocalClientId && net.IsClient;
-                    row.Swatch.color = GameColors.Player(p.ColorIndex);
+                    var color = GameColors.Player(p.ColorIndex);
+                    row.Swatch.color = color;
+                    row.Portrait.color = color;
                     row.Name.text = isMe ? $"{p.Name} <color=#9A968F>(you)</color>" : p.Name.ToString();
                     var info = CharacterCatalog.Get(p.Character);
-                    row.Character.text = $"{info.Name} · {info.Role}";
+                    row.Character.text = $"{info.Name.ToUpperInvariant()}  <color=#5A5752>·</color>  {info.Role}";
+                    bool wasReady = row.Status.text == "READY";
                     row.Status.text = p.IsReady ? "READY" : "NOT READY";
-                    row.Status.color = p.IsReady ? GameColors.Success : GameColors.TextDim;
+                    row.Status.color = p.IsReady ? GameColors.Background : GameColors.TextDim;
+                    row.StatusBack.color = p.IsReady ? GameColors.Success : new Color(1f, 1f, 1f, 0.06f);
+                    if (p.IsReady && !wasReady) UITween.Punch(row.StatusChip.transform, 1.15f, 0.35f);
                 }
                 else
                 {
-                    row.Swatch.color = GameColors.PanelLight;
                     row.Name.text = "<color=#5A5752>Waiting for survivor...</color>";
-                    row.Character.text = string.Empty;
+                    row.Character.text = "<color=#3F3D3A>Open slot</color>";
                     row.Status.text = string.Empty;
                 }
             }
@@ -155,8 +179,9 @@ namespace DeadFrequency.UI
             if (hasLocal)
             {
                 var info = CharacterCatalog.Get(me.Character);
-                m_CharName.text = info.Name;
+                m_CharName.text = info.Name.ToUpperInvariant();
                 m_CharRole.text = info.Role.ToUpperInvariant();
+                if (m_Turntable != null) m_Turntable.Show((int)me.Character);
                 m_CharWeapon.text = $"STARTING WEAPON  <color=#EDE8E0>{info.StartingWeapon}</color>";
                 m_CharPerk.text = info.Perk;
                 m_PrevButton.interactable = m_NextButton.interactable = !me.IsReady;
@@ -185,42 +210,57 @@ namespace DeadFrequency.UI
             var canvas = UIFactory.CreateCanvas("LobbyCanvas").transform;
             UIFactory.Stretch(UIFactory.Panel(canvas, "Background", GameColors.Background).rectTransform);
 
-            var title = UIFactory.Text(canvas, "SAFEHOUSE", 72, GameColors.Accent, TextAlignmentOptions.Left, FontStyles.Bold);
+            var title = UIFactory.Text(canvas, "SAFEHOUSE", 84, GameColors.Accent, TextAlignmentOptions.Left, FontStyles.Bold);
+            title.characterSpacing = 6f;
             UIFactory.Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(140f, -70f), new Vector2(900f, 90f), new Vector2(0f, 1f));
             m_Info = UIFactory.Text(canvas, string.Empty, 22, GameColors.TextDim);
             UIFactory.Place(m_Info.rectTransform, new Vector2(0f, 1f), new Vector2(144f, -160f), new Vector2(1200f, 36f), new Vector2(0f, 1f));
 
             // Player list.
             var list = UIFactory.Panel(canvas, "PlayerList", GameColors.Panel);
-            UIFactory.Place(list.rectTransform, new Vector2(0f, 0.5f), new Vector2(140f, 0f), new Vector2(900f, 520f), new Vector2(0f, 0.5f));
+            UIFactory.Place(list.rectTransform, new Vector2(0f, 0.5f), new Vector2(140f, 10f), new Vector2(940f, 520f), new Vector2(0f, 0.5f));
+            UIFactory.Shadow(list.rectTransform, 10f, 0.3f);
             UIFactory.Vertical(list, 12f, new RectOffset(28, 28, 28, 28));
             var listTitle = UIFactory.Label(list.transform, "SURVIVORS");
             UIFactory.Size(listTitle, 30f);
             for (int i = 0; i < m_Rows.Length; i++) m_Rows[i] = BuildRow(list.transform);
 
-            // Character card.
+            // Character card: turntable preview with arrows either side, then name, role and kit.
             var card = UIFactory.Panel(canvas, "CharacterCard", GameColors.Panel);
             m_CharacterCard = card.gameObject;
-            UIFactory.Place(card.rectTransform, new Vector2(1f, 0.5f), new Vector2(-140f, 0f), new Vector2(620f, 520f), new Vector2(1f, 0.5f));
-            UIFactory.Vertical(card, 12f, new RectOffset(32, 32, 28, 28));
-            UIFactory.Size(UIFactory.Label(card.transform, "YOUR SURVIVOR"), 30f);
+            UIFactory.Place(card.rectTransform, new Vector2(1f, 0.5f), new Vector2(-140f, 10f), new Vector2(620f, 700f), new Vector2(1f, 0.5f));
+            UIFactory.Shadow(card.rectTransform, 10f, 0.3f);
+            UIFactory.Vertical(card, 8f, new RectOffset(32, 32, 24, 24));
+            UIFactory.Size(UIFactory.Label(card.transform, "YOUR SURVIVOR"), 26f);
 
-            var picker = UIFactory.Rect("Picker", card.transform);
-            UIFactory.Size(picker, 90f);
-            UIFactory.Horizontal(picker, 12f);
-            m_PrevButton = UIFactory.Button(picker, "<", () => Cycle(-1), null, 40);
-            UIFactory.Size(m_PrevButton, 90f, 80f);
-            m_CharName = UIFactory.Text(picker, string.Empty, 56, GameColors.Text, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIFactory.Size(m_CharName, 90f, -1f, 1f);
-            m_NextButton = UIFactory.Button(picker, ">", () => Cycle(1), null, 40);
-            UIFactory.Size(m_NextButton, 90f, 80f);
+            var stage = UIFactory.Rect("Stage", card.transform);
+            UIFactory.Size(stage, 340f);
+            var glow = UIFactory.Gradient(stage, "Glow", new Color(1f, 0.48f, 0.1f, 0.07f), false);
+            UIFactory.Stretch(glow.rectTransform);
+            glow.transform.localScale = new Vector3(1f, -1f, 1f);
+            var previewGo = new GameObject("Preview", typeof(RectTransform), typeof(RawImage));
+            previewGo.transform.SetParent(stage, false);
+            m_Preview = previewGo.GetComponent<RawImage>();
+            m_Preview.raycastTarget = false;
+            UIFactory.Place(m_Preview.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(300f, 340f));
+            m_Turntable = CharacterTurntable.Create(m_Preview, 600, 680);
+            if (m_Turntable == null) previewGo.SetActive(false);
+            m_PrevButton = UIFactory.Button(stage, "<", () => Cycle(-1), null, 40);
+            UIFactory.Place((RectTransform)m_PrevButton.transform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(80f, 80f), new Vector2(0f, 0.5f));
+            m_NextButton = UIFactory.Button(stage, ">", () => Cycle(1), null, 40);
+            UIFactory.Place((RectTransform)m_NextButton.transform, new Vector2(1f, 0.5f), Vector2.zero, new Vector2(80f, 80f), new Vector2(1f, 0.5f));
 
-            m_CharRole = UIFactory.Text(card.transform, string.Empty, 26, GameColors.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIFactory.Size(m_CharRole, 40f);
-            m_CharWeapon = UIFactory.Text(card.transform, string.Empty, 22, GameColors.TextDim);
-            UIFactory.Size(m_CharWeapon, 40f);
-            m_CharPerk = UIFactory.Text(card.transform, string.Empty, 24, GameColors.Text);
-            UIFactory.Size(m_CharPerk, 120f);
+            m_CharName = UIFactory.Text(card.transform, string.Empty, 60, GameColors.Text, TextAlignmentOptions.Center, FontStyles.Bold);
+            m_CharName.characterSpacing = 4f;
+            UIFactory.Size(m_CharName, 64f);
+            m_CharRole = UIFactory.Text(card.transform, string.Empty, 22, GameColors.Accent, TextAlignmentOptions.Center, FontStyles.Bold);
+            m_CharRole.characterSpacing = 8f;
+            UIFactory.Size(m_CharRole, 30f);
+            HudWidgets.Rule(card.transform);
+            m_CharWeapon = UIFactory.Text(card.transform, string.Empty, 20, GameColors.TextDim);
+            UIFactory.Size(m_CharWeapon, 32f);
+            m_CharPerk = UIFactory.Text(card.transform, string.Empty, 22, GameColors.Text);
+            UIFactory.Size(m_CharPerk, 90f);
 
             // Bottom bar.
             m_StatusLine = UIFactory.Text(canvas, string.Empty, 26, GameColors.Text);
@@ -236,24 +276,53 @@ namespace DeadFrequency.UI
 
         static Row BuildRow(Transform parent)
         {
-            var bg = UIFactory.Panel(parent, "Row", GameColors.PanelLight);
-            UIFactory.Size(bg, 92f);
-            UIFactory.Horizontal(bg, 20f, new RectOffset(0, 24, 0, 0));
+            // Slot (layout-driven) > Content (animated) so the entry slide doesn't fight the layout group.
+            var slot = UIFactory.Rect("Slot", parent);
+            UIFactory.Size(slot, 92f);
+            var row = new Row { Root = slot.gameObject, Filled = false };
 
-            var row = new Row { Root = bg.gameObject };
-            row.Swatch = UIFactory.Panel(bg.transform, "Swatch", GameColors.PanelLight);
-            UIFactory.Size(row.Swatch, 92f, 12f);
+            var content = UIFactory.Rect("Content", slot);
+            UIFactory.Stretch(content);
+            row.Back = UIFactory.Panel(content, "Back", GameColors.PanelLight);
+            UIFactory.Stretch(row.Back.rectTransform);
+            row.Dashed = UIFactory.Panel(content, "Dashed", new Color(1f, 1f, 1f, 0.14f), false);
+            row.Dashed.sprite = HudWidgets.DashedSprite;
+            row.Dashed.type = Image.Type.Tiled;
+            row.Dashed.raycastTarget = false;
+            UIFactory.Stretch(row.Dashed.rectTransform);
 
-            var texts = UIFactory.Rect("Texts", bg.transform);
-            UIFactory.Size(texts, -1f, -1f, 1f);
-            UIFactory.Vertical(texts, 2f, new RectOffset(0, 0, 14, 10), TextAnchor.MiddleLeft);
-            row.Name = UIFactory.Text(texts, string.Empty, 30, GameColors.Text, TextAlignmentOptions.Left, FontStyles.Bold);
-            UIFactory.Size(row.Name, 38f);
-            row.Character = UIFactory.Text(texts, string.Empty, 20, GameColors.TextDim);
-            UIFactory.Size(row.Character, 26f);
+            row.Swatch = UIFactory.Panel(content, "Swatch", GameColors.PanelLight, false);
+            UIFactory.Place(row.Swatch.rectTransform, new Vector2(0f, 0.5f), Vector2.zero, new Vector2(6f, 92f), new Vector2(0f, 0.5f));
 
-            row.Status = UIFactory.Text(bg.transform, string.Empty, 22, GameColors.TextDim, TextAlignmentOptions.Right, FontStyles.Bold);
-            UIFactory.Size(row.Status, -1f, 180f);
+            row.Portrait = UIFactory.Panel(content, "Portrait", Color.white, false);
+            row.Portrait.sprite = UIFactory.CircleSprite;
+            row.Portrait.raycastTarget = false;
+            UIFactory.Place(row.Portrait.rectTransform, new Vector2(0f, 0.5f), new Vector2(24f, 0f), new Vector2(58f, 58f), new Vector2(0f, 0.5f));
+            var inner = UIFactory.Panel(row.Portrait.transform, "Inner", GameColors.Panel, false);
+            inner.sprite = UIFactory.CircleSprite;
+            UIFactory.Stretch(inner.rectTransform, 3f);
+            row.PortraitIcon = HudWidgets.Icon(inner.transform, UIIcons.Get("hud_person"), GameColors.Text, 34f);
+            UIFactory.Place(row.PortraitIcon.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(34f, 34f));
+
+            row.Name = UIFactory.Text(content, string.Empty, 30, GameColors.Text, TextAlignmentOptions.BottomLeft, FontStyles.Bold);
+            UIFactory.Place(row.Name.rectTransform, new Vector2(0f, 0.5f), new Vector2(100f, 2f), new Vector2(560f, 40f), new Vector2(0f, 0f));
+            row.Character = UIFactory.Text(content, string.Empty, 19, GameColors.TextDim, TextAlignmentOptions.TopLeft, FontStyles.Bold);
+            row.Character.characterSpacing = 2f;
+            UIFactory.Place(row.Character.rectTransform, new Vector2(0f, 0.5f), new Vector2(100f, -2f), new Vector2(560f, 28f), new Vector2(0f, 1f));
+
+            row.StatusBack = UIFactory.Panel(content, "StatusChip", new Color(1f, 1f, 1f, 0.06f));
+            row.StatusBack.raycastTarget = false;
+            row.StatusChip = row.StatusBack.gameObject;
+            UIFactory.Place(row.StatusBack.rectTransform, new Vector2(1f, 0.5f), new Vector2(-22f, 0f), new Vector2(150f, 40f), new Vector2(1f, 0.5f));
+            row.Status = UIFactory.Text(row.StatusBack.transform, string.Empty, 18, GameColors.TextDim, TextAlignmentOptions.Center, FontStyles.Bold);
+            row.Status.characterSpacing = 4f;
+            UIFactory.Stretch(row.Status.rectTransform);
+
+            // Start in the empty state; Refresh fills (and animates in) occupied slots.
+            row.Back.color = new Color(1f, 1f, 1f, 0.015f);
+            row.Portrait.gameObject.SetActive(false);
+            row.Swatch.gameObject.SetActive(false);
+            row.StatusChip.SetActive(false);
             return row;
         }
     }

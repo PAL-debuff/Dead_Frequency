@@ -21,6 +21,27 @@ namespace DeadFrequency.EditorTools
         static Material M(string name, int hex, float smooth = 0.2f, int emissionHex = -1, float emissionBoost = 1f) =>
             ProjectBuilder.GetMat(name, GameColors.Hex(hex), smooth, emissionHex >= 0 ? GameColors.Hex(emissionHex) * emissionBoost : (Color?)null);
 
+        /// <summary>A soft, see-through green column (URP Lit, transparent, additive-ish glow kept low so bloom doesn't white it out).</summary>
+        public static Material BeamMaterial()
+        {
+            var mat = M("EvacBeam", 0x5DD16B, 0f, 0x5DD16B, 0.9f);
+            var c = GameColors.Hex(0x5DD16B);
+            c.a = 0.22f;
+            mat.SetColor("_BaseColor", c);
+            mat.SetFloat("_Surface", 1f);           // transparent
+            mat.SetFloat("_Blend", 0f);             // alpha
+            mat.SetFloat("_ZWrite", 0f);
+            mat.SetFloat("_Cull", 0f);              // both sides, so the inside of the column shows too
+            mat.SetFloat("_ReceiveShadows", 0f);
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
         // ------------------------------------------------------------------ prefab
 
         public static NetworkObject BuildWorldItemPrefab()
@@ -145,7 +166,7 @@ namespace DeadFrequency.EditorTools
             var zone = go.AddComponent<EvacZone>();
 
             var beam = ProjectBuilder.Prim(PrimitiveType.Cylinder, "Beam", go.transform, new Vector3(0f, 25f, 0f), new Vector3(0.7f, 25f, 0.7f),
-                M("EvacBeam", 0x5DD16B, 0.2f, 0x5DD16B, 3f), false);
+                BeamMaterial(), false);
             beam.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             beam.SetActive(false);
 
