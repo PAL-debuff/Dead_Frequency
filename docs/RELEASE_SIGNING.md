@@ -43,6 +43,8 @@ Google Play 要求上传的 AAB 必须用你自己的**上传密钥（upload key
 
 Unity 菜单 **Dead Frequency → Build → Android Release AAB (Play Store)**，输出文件是 `Builds/Android/DeadFrequency.aab`。
 
+itch.io 用的 APK：菜单 **Dead Frequency → Build → Android Release APK (itch.io)**，输出 `Builds/Android/DeadFrequency-<版本>.apk`。没设密钥时它会退回调试签名，并在 Console 里警告；正式发布前要用你的密钥重新构建。详见 `docs/itch/ITCH_RELEASE.md`。
+
 - 如果没设好密钥，构建会停下，并在 Console 里提示缺少哪个变量。
 - 每次上传新版本前，先把 `Assets/_Project/Scripts/Editor/BuildMenu.cs` 里的 `AndroidVersionCode` 加 1（Play 要求版本号递增），`GameConstants.GameVersion` 按需要更新。
 
