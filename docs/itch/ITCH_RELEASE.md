@@ -29,6 +29,7 @@
 - [ ] 没网时点 HOST ONLINE，会提示 “No internet connection”，并提供 PLAY SOLO
 - [ ] 刘海或挖孔屏下，HUD、按钮都没有被挡住
 - [ ] 主菜单按返回键会弹出 “LEAVE THE GAME?”
+- [ ] 第一局开始有互动教程：移动 → 冲刺 → 拿物品 → 送到车站，箭头会指向目标；拿到物品后送达，会显示 “TUTORIAL COMPLETE”。想再看一次教程，需要清除应用数据或重装。
 
 ## 第 3 步：在 itch.io 创建页面
 
@@ -82,7 +83,7 @@ HOW TO PLAY
 - GRAB: pick up a part or deliver it to a station
 - HOLD: craft at the workbench, or revive a downed teammate
 - DROP: drop what you are carrying
-A step-by-step guide opens on first launch (HOW TO PLAY in the main menu).
+Your first match starts with an interactive tutorial that walks you through moving, dashing, scavenging and delivering, one step at a time (you can skip it). HOW TO PLAY in the main menu explains the rest.
 
 PLAY MODES
 - PLAY SOLO: offline, no internet needed. The game pauses when you pause.

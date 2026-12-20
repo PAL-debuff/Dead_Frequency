@@ -81,6 +81,26 @@ namespace DeadFrequency.Network
             else if (m_MenuShot == 7 && t > 13f) Application.Quit();
         }
 
+        string m_TutorialStep;
+        float m_TutorialShotAt = -1f;
+
+        /// <summary>-tutorial: a screenshot of each tutorial step, 1.5 s after it appears.</summary>
+        void CaptureTutorialShots()
+        {
+            if (!CommandLineArgs.Has("-tutorial")) return;
+            string step = UI.TutorialCoach.CurrentStep;
+            if (step != m_TutorialStep)
+            {
+                m_TutorialStep = step;
+                m_TutorialShotAt = step != null ? Time.realtimeSinceStartup + 1.5f : -1f;
+            }
+            if (m_TutorialShotAt > 0f && Time.realtimeSinceStartup > m_TutorialShotAt)
+            {
+                m_TutorialShotAt = -1f;
+                Capture($"shot_tutorial_{step}.png");
+            }
+        }
+
         static void ClickNamed(string name)
         {
             var go = GameObject.Find(name);
@@ -207,6 +227,7 @@ namespace DeadFrequency.Network
             }
 
             CaptureMenuShots();
+            CaptureTutorialShots();
             var net = NetworkManager.Singleton;
             if (net == null || !net.IsListening) return;
 

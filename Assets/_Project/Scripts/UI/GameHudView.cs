@@ -318,6 +318,7 @@ namespace DeadFrequency.UI
                 pause.transform.SetSiblingIndex(m_PauseMenu.transform.GetSiblingIndex()); // stays under the menu itself
                 TouchControlsView.Create(m_PauseMenu);
             }
+            TutorialCoach.TryCreate(); // first match on this device: step-by-step coaching
         }
     }
 }
