@@ -38,7 +38,7 @@ namespace DeadFrequency.UI
 
         void Start()
         {
-            var canvas = UIFactory.CreateCanvas("IndicatorCanvas", 4);
+            var canvas = UIFactory.CreateCanvas("IndicatorCanvas", 4, false);
             m_Canvas = (RectTransform)canvas.transform;
         }
 

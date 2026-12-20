@@ -29,6 +29,8 @@ namespace DeadFrequency.UI
         GameObject m_Popup;
         TextMeshProUGUI m_PopupText;
         Button m_ReconnectButton;
+        Button m_SoloButton;
+        GameObject m_QuitConfirm;
         ConnectionManager m_Connection;
         SettingsPanel m_Settings;
 
@@ -39,6 +41,7 @@ namespace DeadFrequency.UI
         RectTransform m_ActivePanel;
         HowToPlayPanel m_Guide;
         Vector2 m_PanelHome;
+        int m_GuideOpenFrame = -1;
         RectTransform m_PendingExtra;
         TextMeshProUGUI m_ChipName;
 
@@ -101,12 +104,17 @@ namespace DeadFrequency.UI
         void Update()
         {
             if (m_Menu == null) return;
-            bool modal = m_ConnectingOverlay.activeSelf || m_Popup.activeSelf || (m_Settings != null && m_Settings.IsOpen) || m_Guide.IsOpen;
+            bool modal = m_ConnectingOverlay.activeSelf || m_Popup.activeSelf || m_QuitConfirm.activeSelf || (m_Settings != null && m_Settings.IsOpen) || m_Guide.IsOpen;
             var kb = Keyboard.current;
-            if (kb != null && kb.escapeKey.wasPressedThisFrame && SettingsPanel.ClosedFrame != Time.frameCount)
+            // Esc on PC is the Back button on Android: close what's on top, and at the top level ask before quitting.
+            if (kb != null && kb.escapeKey.wasPressedThisFrame && SettingsPanel.ClosedFrame != Time.frameCount && m_GuideOpenFrame < Time.frameCount - 1)
             {
-                if (!modal && m_ActivePanel != null) ClosePanel();
+                if (m_QuitConfirm.activeSelf) CloseQuitConfirm();
+                else if (m_Popup.activeSelf) ClosePopup();
+                else if (!modal && m_ActivePanel != null) ClosePanel();
+                else if (!modal) AskQuit();
             }
+            if (m_Guide.IsOpen) m_GuideOpenFrame = Time.frameCount; // its own Esc closes it this frame; don't also quit
             // Keyboard/gamepad users always have something selected; clicking empty space shouldn't lose it.
             var es = EventSystem.current;
             if (!modal && es != null && es.currentSelectedGameObject == null && m_ActivePanel == null && m_MenuGroup.interactable)
@@ -121,8 +129,12 @@ namespace DeadFrequency.UI
         // ------------------------------------------------------------------ actions
 
         /// <summary>Online room through Unity Relay (works anywhere with internet; friends use the join code).</summary>
+        static bool Offline => Application.internetReachability == NetworkReachability.NotReachable;
+        const string OfflineMessage = "No internet connection.\nConnect to Wi-Fi or mobile data, or PLAY SOLO offline.";
+
         void Host()
         {
+            if (Offline) { ShowPopup(OfflineMessage, false); return; }
             SavePrefs();
             ShowConnecting("CREATING ONLINE ROOM...");
             m_Connection.StartHostOnline(m_Name.text);
@@ -146,6 +158,7 @@ namespace DeadFrequency.UI
                     SetStatus("Join codes are 6 letters and numbers, e.g. K7Q2ZP.", true);
                     return;
                 }
+                if (Offline) { ShowPopup(OfflineMessage, false); return; }
                 SavePrefs();
                 ShowConnecting($"JOINING ROOM {code}...");
                 m_Connection.StartClientOnline(m_Name.text, code);
@@ -235,7 +248,36 @@ namespace DeadFrequency.UI
         {
             m_PopupText.text = message;
             m_ReconnectButton.gameObject.SetActive(canReconnect);
+            m_SoloButton.gameObject.SetActive(!canReconnect); // online failed: offer the offline game instead
             m_Popup.SetActive(true);
+            m_Popup.transform.SetAsLastSibling();
+            UITween.Scale(m_Popup.transform.GetChild(0), Vector3.one * 0.94f, Vector3.one, 0.25f);
+            Select(canReconnect ? m_ReconnectButton : m_SoloButton);
+        }
+
+        void ClosePopup()
+        {
+            m_Popup.SetActive(false);
+            Select(m_ActivePanel != null ? m_ActivePanel.GetComponentInChildren<Selectable>() : m_FirstRow);
+        }
+
+        void AskQuit()
+        {
+            m_QuitConfirm.SetActive(true);
+            m_QuitConfirm.transform.SetAsLastSibling();
+            UITween.Scale(m_QuitConfirm.transform.GetChild(0), Vector3.one * 0.94f, Vector3.one, 0.25f);
+            Select(m_QuitConfirm.GetComponentsInChildren<Button>()[1]); // default to staying in the game
+        }
+
+        void CloseQuitConfirm()
+        {
+            m_QuitConfirm.SetActive(false);
+            Select(m_FirstRow);
+        }
+
+        static void Select(Selectable s)
+        {
+            if (s != null && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(s.gameObject);
         }
 
         // ------------------------------------------------------------------ menu navigation
@@ -291,7 +333,7 @@ namespace DeadFrequency.UI
             var canvas = UIFactory.CreateCanvas("MainMenuCanvas").transform;
             bool mobile = PlatformInfo.IsMobile;
             // Phones use a 900-unit-tall canvas: a smaller logo and a higher list keep everything on screen.
-            float logoScale = mobile ? 0.72f : 1f;
+            float logoScale = mobile ? 0.6f : 1f;
             float top = mobile ? -24f : 0f;
 
             // The 3D street scene (MenuDiorama) shows through: a soft fade keeps the menu side readable.
@@ -319,7 +361,7 @@ namespace DeadFrequency.UI
 
             // Logo.
             var logo = UIFactory.Rect("Logo", canvas);
-            UIFactory.Place(logo, new Vector2(0f, 1f), new Vector2(140f, mobile ? -96f : -120f), new Vector2(760f, 300f), new Vector2(0f, 1f));
+            UIFactory.Place(logo, new Vector2(0f, 1f), new Vector2(140f, mobile ? -84f : -120f), new Vector2(760f, 300f), new Vector2(0f, 1f));
             logo.localScale = new Vector3(logoScale, logoScale, 1f);
             var waves = HudWidgets.Icon(logo, UIIcons.Get("menu_waves"), GameColors.Accent, 46f);
             UIFactory.Place(waves.rectTransform, new Vector2(0f, 1f), new Vector2(0f, -14f), new Vector2(46f, 46f), new Vector2(0f, 1f));
@@ -339,7 +381,7 @@ namespace DeadFrequency.UI
 
             // Main list.
             m_Menu = UIFactory.Rect("Menu", canvas);
-            m_PanelHome = new Vector2(124f, mobile ? -320f : -440f);
+            m_PanelHome = new Vector2(124f, mobile ? -272f : -440f);
             UIFactory.Place(m_Menu, new Vector2(0f, 1f), m_PanelHome, new Vector2(620f, 6 * MenuWidgets.RowHeight + 5 * 2f), new Vector2(0f, 1f));
             UIFactory.Vertical(m_Menu, 2f, null, TextAnchor.UpperLeft);
             m_MenuGroup = m_Menu.gameObject.AddComponent<CanvasGroup>();
@@ -379,15 +421,16 @@ namespace DeadFrequency.UI
             MenuWidgets.Row(m_Menu, "JOIN GAME", "Join a friend with a room code or IP", "menu_join", () => OpenPanel(joinPanel));
             MenuWidgets.Row(m_Menu, "HOW TO PLAY", "The goal of a run and the controls", "menu_guide", OpenGuide);
             MenuWidgets.Row(m_Menu, "SETTINGS", "Audio, display and graphics", "menu_settings", () => m_Settings.Open());
-            MenuWidgets.Row(m_Menu, "QUIT", mobile ? "Close the game" : "Back to the desktop", "menu_quit", Quit);
+            MenuWidgets.Row(m_Menu, "QUIT", mobile ? "Close the game" : "Back to the desktop", "menu_quit", AskQuit);
 
             m_Status = UIFactory.Text(canvas, string.Empty, 19, GameColors.TextDim, TextAlignmentOptions.TopLeft, FontStyles.Bold);
-            UIFactory.Place(m_Status.rectTransform, new Vector2(0f, 1f), new Vector2(144f, mobile ? -790f : -930f), new Vector2(620f, 30f), new Vector2(0f, 1f));
+            UIFactory.Place(m_Status.rectTransform, new Vector2(0f, 1f), new Vector2(144f, mobile ? -800f : -930f), new Vector2(620f, 30f), new Vector2(0f, 1f));
 
             BuildProfileChip(canvas);
             BuildBottomBar(canvas);
             BuildConnectingOverlay(canvas);
             BuildPopup(canvas);
+            BuildQuitConfirm(canvas);
             m_Guide = HowToPlayPanel.Create(canvas);
             m_Settings = SettingsPanel.Create(canvas, () =>
             {
@@ -576,8 +619,25 @@ namespace DeadFrequency.UI
             UIFactory.Size(buttons, 64f);
             UIFactory.Horizontal(buttons, 16f).childForceExpandWidth = true;
             m_ReconnectButton = UIFactory.Button(buttons, "RECONNECT", Reconnect, GameColors.AccentDark);
-            UIFactory.Button(buttons, "OK", () => m_Popup.SetActive(false));
+            m_SoloButton = UIFactory.Button(buttons, "PLAY SOLO", () => { m_Popup.SetActive(false); Solo(); }, GameColors.AccentDark);
+            UIFactory.Button(buttons, "OK", ClosePopup);
             m_Popup.SetActive(false);
+        }
+
+        void BuildQuitConfirm(Transform canvas)
+        {
+            var card = UIFactory.Modal(canvas, "QuitConfirm", new Vector2(640f, 280f), out m_QuitConfirm);
+            UIFactory.Vertical(card, 18f, new RectOffset(40, 40, 44, 36), TextAnchor.MiddleCenter);
+            var title = UIFactory.Text(card, "LEAVE THE GAME?", 40, GameColors.Text, TextAlignmentOptions.Center, FontStyles.Bold);
+            UIFactory.Size(title, 50f);
+            var body = UIFactory.Text(card, "The broadcast will keep running without you.", 21, GameColors.TextDim, TextAlignmentOptions.Center);
+            UIFactory.Size(body, 34f);
+            var buttons = UIFactory.Rect("Buttons", card);
+            UIFactory.Size(buttons, 64f);
+            UIFactory.Horizontal(buttons, 16f).childForceExpandWidth = true;
+            UIFactory.Button(buttons, "QUIT", Quit);
+            UIFactory.Button(buttons, "STAY", CloseQuitConfirm, GameColors.AccentDark);
+            m_QuitConfirm.SetActive(false);
         }
     }
 }

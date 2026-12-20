@@ -60,25 +60,25 @@ namespace DeadFrequency.Network
         {
             if (!CommandLineArgs.Has("-menushot") || NetworkManager.Singleton == null || NetworkManager.Singleton.IsListening) return;
             float t = Time.realtimeSinceStartup;
-            if (m_MenuShot == 0 && t > 4f) { Capture("shot_menu.png"); m_MenuShot = 1; }
-            else if (m_MenuShot == 1 && t > 5f)
+            if (m_MenuShot == 0 && t > 6f) { Capture("shot_menu.png"); m_MenuShot = 1; }
+            else if (m_MenuShot == 1 && t > 7f)
             {
                 var settings = FindAnyObjectByType<UI.SettingsPanel>();
                 if (settings != null) settings.Open();
                 m_MenuShot = 2;
             }
-            else if (m_MenuShot == 2 && t > 6f) { Capture("shot_settings.png"); m_MenuShot = 3; }
-            else if (m_MenuShot == 3 && t > 7f)
+            else if (m_MenuShot == 2 && t > 8f) { Capture("shot_settings.png"); m_MenuShot = 3; }
+            else if (m_MenuShot == 3 && t > 9f)
             {
                 var settings = FindAnyObjectByType<UI.SettingsPanel>();
                 if (settings != null) settings.Close();
                 ClickNamed("Row JOIN GAME");
                 m_MenuShot = 4;
             }
-            else if (m_MenuShot == 4 && t > 8.5f) { Capture("shot_join.png"); m_MenuShot = 5; }
-            else if (m_MenuShot == 5 && t > 9f) { ClickNamed("Row HOW TO PLAY"); m_MenuShot = 6; }
-            else if (m_MenuShot == 6 && t > 10f) { Capture("shot_guide.png"); m_MenuShot = 7; }
-            else if (m_MenuShot == 7 && t > 11f) Application.Quit();
+            else if (m_MenuShot == 4 && t > 10.5f) { Capture("shot_join.png"); m_MenuShot = 5; }
+            else if (m_MenuShot == 5 && t > 11f) { ClickNamed("Row HOW TO PLAY"); m_MenuShot = 6; }
+            else if (m_MenuShot == 6 && t > 12f) { Capture("shot_guide.png"); m_MenuShot = 7; }
+            else if (m_MenuShot == 7 && t > 13f) Application.Quit();
         }
 
         static void ClickNamed(string name)

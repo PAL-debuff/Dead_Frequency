@@ -43,6 +43,7 @@ namespace DeadFrequency.UI
             var canvas = UIFactory.CreateCanvas("TouchCanvas", 4).transform;
             m_Root = UIFactory.Rect("Controls", canvas).gameObject;
             UIFactory.Stretch((RectTransform)m_Root.transform);
+            m_Root.AddComponent<SafeAreaRect>(); // buttons stay clear of a camera hole on either side
             var root = m_Root.transform;
 
             // Joystick area: the lower-left of the screen. Pivot at its corner so touch points map to anchoredPosition.

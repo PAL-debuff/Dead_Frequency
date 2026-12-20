@@ -117,7 +117,7 @@ namespace DeadFrequency.UI
 
         void Build()
         {
-            var canvas = UIFactory.CreateCanvas("FaderCanvas", 100);
+            var canvas = UIFactory.CreateCanvas("FaderCanvas", 100, false);
             canvas.transform.SetParent(transform, false);
             var black = UIFactory.Panel(canvas.transform, "Black", GameColors.Background, false);
             UIFactory.Stretch(black.rectTransform);

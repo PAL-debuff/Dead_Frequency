@@ -18,7 +18,7 @@ namespace DeadFrequency.UI
     {
         public static readonly Vector2 ReferenceResolution = new Vector2(1920f, 1080f);
 
-        public static Canvas CreateCanvas(string name, int sortingOrder = 0)
+        public static Canvas CreateCanvas(string name, int sortingOrder = 0, bool safeArea = true)
         {
             EnsureEventSystem();
             var go = new GameObject(name, typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -29,6 +29,7 @@ namespace DeadFrequency.UI
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = PlatformInfo.IsMobile ? new Vector2(1600f, 900f) : ReferenceResolution;
             scaler.matchWidthOrHeight = PlatformInfo.IsMobile ? 1f : 0.5f; // phones are wide and short: fit the height
+            if (safeArea) SafeAreaFitter.Attach(canvas); // phones: keep UI clear of notches and camera holes
             return canvas;
         }
 

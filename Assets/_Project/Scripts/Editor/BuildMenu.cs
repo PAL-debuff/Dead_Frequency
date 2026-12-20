@@ -49,11 +49,15 @@ namespace DeadFrequency.EditorTools
         public const int AndroidVersionCode = 1;
         const string AndroidApkPath = "Builds/Android/DeadFrequency.apk";
         const string AndroidAabPath = "Builds/Android/DeadFrequency.aab";
+        static string AndroidReleaseApkPath => $"Builds/Android/DeadFrequency-{GameConstants.GameVersion}.apk";
 
         [MenuItem("Dead Frequency/Build/Android Test APK", priority = 120)]
         public static void BuildAndroidApkMenu() => BuildAndroid(true, false);
 
-        [MenuItem("Dead Frequency/Build/Android Release AAB (Play Store)", priority = 121)]
+        [MenuItem("Dead Frequency/Build/Android Release APK (itch.io)", priority = 121)]
+        public static void BuildAndroidReleaseApkMenu() => BuildAndroid(false, false);
+
+        [MenuItem("Dead Frequency/Build/Android Release AAB (Play Store)", priority = 122)]
         public static void BuildAndroidAabMenu() => BuildAndroid(false, true);
 
         /// <summary>
@@ -64,12 +68,12 @@ namespace DeadFrequency.EditorTools
         public static bool BuildAndroid(bool development, bool appBundle)
         {
             ConfigureAndroid();
-            if (!ConfigureSigning(development)) return false;
+            if (!ConfigureSigning(development, allowDebugKey: !appBundle)) return false;
             EditorUserBuildSettings.buildAppBundle = appBundle;
             var options = new BuildPlayerOptions
             {
                 scenes = Scenes,
-                locationPathName = appBundle ? AndroidAabPath : AndroidApkPath,
+                locationPathName = appBundle ? AndroidAabPath : development ? AndroidApkPath : AndroidReleaseApkPath,
                 target = BuildTarget.Android,
                 targetGroup = BuildTargetGroup.Android,
                 options = development ? BuildOptions.Development : BuildOptions.None,
@@ -83,7 +87,7 @@ namespace DeadFrequency.EditorTools
         /// variables on the developer's machine (DF_KEYSTORE, DF_KEYSTORE_PASS, DF_KEY_ALIAS, DF_KEY_PASS), so they are
         /// never written into the project or committed. Test builds use Unity's debug key.
         /// </summary>
-        static bool ConfigureSigning(bool development)
+        static bool ConfigureSigning(bool development, bool allowDebugKey)
         {
             if (development)
             {
@@ -96,6 +100,15 @@ namespace DeadFrequency.EditorTools
             string keyPass = System.Environment.GetEnvironmentVariable("DF_KEY_PASS");
             if (string.IsNullOrEmpty(keystore) || !File.Exists(keystore) || string.IsNullOrEmpty(storePass) || string.IsNullOrEmpty(alias))
             {
+                if (allowDebugKey)
+                {
+                    // A sideloaded APK runs fine with the debug key, but players can only update it in place if every
+                    // version uses the same key: sign the public itch.io build with the upload keystore.
+                    Debug.LogWarning("[Build] No upload keystore set: this release APK is signed with Unity's debug key. " +
+                                     "Fine for testing; set DF_KEYSTORE etc. (docs/RELEASE_SIGNING.md) before publishing.");
+                    PlayerSettings.Android.useCustomKeystore = false;
+                    return true;
+                }
                 Debug.LogError("[Build] Release builds need the upload keystore. Set DF_KEYSTORE (path to the .keystore file), " +
                                "DF_KEYSTORE_PASS, DF_KEY_ALIAS and DF_KEY_PASS, then restart Unity. See docs/RELEASE_SIGNING.md.");
                 return false;
@@ -118,7 +131,7 @@ namespace DeadFrequency.EditorTools
             PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel26;
             PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
             PlayerSettings.Android.forceInternetPermission = true; // Unity Transport uses native sockets Unity can't auto-detect
-            PlayerSettings.Android.renderOutsideSafeArea = false;  // keep the UI clear of notches and punch-hole cameras
+            PlayerSettings.Android.renderOutsideSafeArea = true;   // edge to edge: the scene fills the screen; SafeAreaFitter keeps the UI clear of notches
             PlayerSettings.Android.bundleVersionCode = AndroidVersionCode;
             PlayerSettings.bundleVersion = GameConstants.GameVersion;
 

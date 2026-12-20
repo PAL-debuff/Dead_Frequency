@@ -6,7 +6,7 @@ namespace DeadFrequency.Core
     public static class GameConstants
     {
         /// <summary>Sent in the connection payload; the server rejects clients with a different version.</summary>
-        public const string GameVersion = "0.1.0";
+        public const string GameVersion = "1.0.0";
 
         public const string GameTitle = "DEAD FREQUENCY";
         public const int MaxPlayers = 4;

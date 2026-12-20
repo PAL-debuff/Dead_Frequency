@@ -10,7 +10,8 @@ namespace DeadFrequency.UI
     /// <summary>Building blocks for the main menu: list rows, the signal waveform, the logo glitch, film grain and the radio ticker.</summary>
     public static class MenuWidgets
     {
-        public const float RowHeight = 76f;
+        /// <summary>Taller rows on phones: an easy thumb target (84 canvas units is about 9 mm on a typical phone).</summary>
+        public static float RowHeight => PlatformInfo.IsMobile ? 84f : 76f;
 
         /// <summary>
         /// A left-aligned menu row: icon, big title and a one-line hint that fades in while the row is selected.

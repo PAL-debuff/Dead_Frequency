@@ -34,6 +34,7 @@ namespace DeadFrequency.UI
         readonly Row[] m_Rows = new Row[GameConstants.MaxPlayers];
         TextMeshProUGUI m_Info;
         GameObject m_CodeCard;
+        GameObject m_LeaveConfirm;
         TextMeshProUGUI m_CodeText;
         Button m_CopyButton;
         TextMeshProUGUI m_StatusLine;
@@ -64,6 +65,10 @@ namespace DeadFrequency.UI
 
         void Update()
         {
+            // Esc / Android Back: ask before leaving the lobby.
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (m_LeaveConfirm != null && kb != null && kb.escapeKey.wasPressedThisFrame && SettingsPanel.ClosedFrame != Time.frameCount)
+                m_LeaveConfirm.SetActive(!m_LeaveConfirm.activeSelf);
             // The controller is spawned by the server after the scene loads, so it may appear later.
             if (m_Lobby == null && LobbyController.Instance != null)
             {
@@ -302,6 +307,17 @@ namespace DeadFrequency.UI
             UIFactory.Button(bar, "LEAVE", Leave);
             m_ReadyButton = UIFactory.Button(bar, "READY", ToggleReady, GameColors.AccentDark);
             m_StartButton = UIFactory.Button(bar, "START MATCH", StartMatch, GameColors.Accent);
+
+            var leaveCard = UIFactory.Modal(canvas, "LeaveConfirm", new Vector2(640f, 260f), out m_LeaveConfirm);
+            UIFactory.Vertical(leaveCard, 18f, new RectOffset(40, 40, 44, 36), TextAnchor.MiddleCenter);
+            var leaveTitle = UIFactory.Text(leaveCard, "LEAVE THE LOBBY?", 40, GameColors.Text, TextAlignmentOptions.Center, FontStyles.Bold);
+            UIFactory.Size(leaveTitle, 50f);
+            var leaveButtons = UIFactory.Rect("Buttons", leaveCard);
+            UIFactory.Size(leaveButtons, 64f);
+            UIFactory.Horizontal(leaveButtons, 16f).childForceExpandWidth = true;
+            UIFactory.Button(leaveButtons, "LEAVE", Leave);
+            UIFactory.Button(leaveButtons, "STAY", () => m_LeaveConfirm.SetActive(false), GameColors.AccentDark);
+            m_LeaveConfirm.SetActive(false);
         }
 
         static Row BuildRow(Transform parent)
