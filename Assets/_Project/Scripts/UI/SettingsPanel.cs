@@ -83,8 +83,7 @@ namespace DeadFrequency.UI
         void Update()
         {
             // Esc closes the window (the Esc menu checks IsOpen so it doesn't also toggle).
-            var kb = UnityEngine.InputSystem.Keyboard.current;
-            if (IsOpen && kb != null && kb.escapeKey.wasPressedThisFrame) Close();
+            if (IsOpen && BackKey.PressedThisFrame) Close();
         }
     }
 }

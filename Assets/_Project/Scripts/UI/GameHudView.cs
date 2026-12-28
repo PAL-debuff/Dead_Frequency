@@ -196,7 +196,7 @@ namespace DeadFrequency.UI
             var kb = Keyboard.current;
             if (kb == null) return;
             // Esc: closes Settings first (handled by the panel), otherwise toggles the menu.
-            if (kb.escapeKey.wasPressedThisFrame && !m_Settings.IsOpen && SettingsPanel.ClosedFrame != Time.frameCount)
+            if (BackKey.PressedThisFrame && !m_Settings.IsOpen && SettingsPanel.ClosedFrame != Time.frameCount)
                 m_PauseMenu.SetActive(!m_PauseMenu.activeSelf);
             if (kb.f1Key.wasPressedThisFrame)
             {

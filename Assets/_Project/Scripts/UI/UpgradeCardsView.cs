@@ -49,7 +49,12 @@ namespace DeadFrequency.UI
         PlayerLoadout m_Loadout;
         PlayerHealth m_Health;
 
+        /// <summary>True while the player is choosing an upgrade (the tutorial card makes room).</summary>
+        public static bool IsOpen { get; private set; }
+
         void Start() => Build();
+
+        void OnDestroy() => IsOpen = false;
 
         void Update()
         {
@@ -91,6 +96,7 @@ namespace DeadFrequency.UI
         {
             if (visible == m_Visible) return;
             m_Visible = visible;
+            IsOpen = visible;
             if (visible)
             {
                 m_Root.SetActive(true);

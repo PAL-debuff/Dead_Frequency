@@ -66,8 +66,7 @@ namespace DeadFrequency.UI
         void Update()
         {
             // Esc / Android Back: ask before leaving the lobby.
-            var kb = UnityEngine.InputSystem.Keyboard.current;
-            if (m_LeaveConfirm != null && kb != null && kb.escapeKey.wasPressedThisFrame && SettingsPanel.ClosedFrame != Time.frameCount)
+            if (m_LeaveConfirm != null && BackKey.PressedThisFrame && SettingsPanel.ClosedFrame != Time.frameCount)
                 m_LeaveConfirm.SetActive(!m_LeaveConfirm.activeSelf);
             // The controller is spawned by the server after the scene loads, so it may appear later.
             if (m_Lobby == null && LobbyController.Instance != null)

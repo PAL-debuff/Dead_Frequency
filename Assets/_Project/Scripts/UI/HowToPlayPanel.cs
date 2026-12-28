@@ -127,8 +127,7 @@ namespace DeadFrequency.UI
 
         void Update()
         {
-            var kb = UnityEngine.InputSystem.Keyboard.current;
-            if (m_Root.activeSelf && kb != null && kb.escapeKey.wasPressedThisFrame) Close();
+            if (m_Root.activeSelf && BackKey.PressedThisFrame) Close();
         }
     }
 }

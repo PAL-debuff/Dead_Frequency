@@ -43,6 +43,7 @@ namespace DeadFrequency.UI
 
         RectTransform m_Canvas;
         CanvasGroup m_CardGroup;
+        Image m_CardShadow;
         RectTransform m_Card;
         TextMeshProUGUI m_StepLabel;
         TextMeshProUGUI m_Text;
@@ -85,8 +86,13 @@ namespace DeadFrequency.UI
             bool playing = flow != null && flow.State == GameState.Playing && !flow.IsPaused;
             if (flow != null && flow.State == GameState.GameOver) { Finish(false); return; }
 
-            float targetAlpha = playing && alive ? 1f : 0f;
+            // Upgrade cards use the same space: step aside, and hold the step's timer until one is picked.
+            bool choosing = UpgradeCardsView.IsOpen;
+            if (choosing) m_StepStarted += Time.deltaTime;
+            float targetAlpha = playing && alive && !choosing ? 1f : 0f;
             m_CardGroup.alpha = Mathf.MoveTowards(m_CardGroup.alpha, targetAlpha, Time.unscaledDeltaTime * 4f);
+            m_CardGroup.blocksRaycasts = targetAlpha > 0f; // a hidden SKIP must not catch taps
+            m_CardShadow.canvasRenderer.SetAlpha(m_CardGroup.alpha); // a sibling of the card, so its group doesn't cover it
             if (!playing || !alive)
             {
                 m_Marker.gameObject.SetActive(false);
@@ -293,11 +299,12 @@ namespace DeadFrequency.UI
             m_Canvas = (RectTransform)canvas.transform;
             transform.SetParent(canvas.transform, false);
 
-            // Instruction card: bottom centre, just above the health bar (event toasts use the top centre).
+            // Instruction card: bottom centre, above the carried item and the GRAB / HOLD prompts (toasts use the top centre).
             var card = UIFactory.Panel(canvas.transform, "TutorialCard", new Color(0.05f, 0.055f, 0.065f, 0.9f));
             m_Card = card.rectTransform;
-            UIFactory.Place(m_Card, new Vector2(0.5f, 0f), new Vector2(0f, Mobile ? 152f : 160f), new Vector2(760f, 104f), new Vector2(0.5f, 0f));
-            UIFactory.Shadow(m_Card, 10f, 0.35f);
+            UIFactory.Place(m_Card, new Vector2(0.5f, 0f), new Vector2(0f, 274f), new Vector2(760f, 104f), new Vector2(0.5f, 0f));
+            m_CardShadow = UIFactory.Shadow(m_Card, 10f, 0.35f);
+            m_CardShadow.canvasRenderer.SetAlpha(0f);
             m_CardGroup = card.gameObject.AddComponent<CanvasGroup>();
             m_CardGroup.alpha = 0f;
             var accent = UIFactory.Panel(card.transform, "Accent", GameColors.Accent, false);

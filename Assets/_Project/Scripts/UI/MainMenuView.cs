@@ -105,9 +105,8 @@ namespace DeadFrequency.UI
         {
             if (m_Menu == null) return;
             bool modal = m_ConnectingOverlay.activeSelf || m_Popup.activeSelf || m_QuitConfirm.activeSelf || (m_Settings != null && m_Settings.IsOpen) || m_Guide.IsOpen;
-            var kb = Keyboard.current;
             // Esc on PC is the Back button on Android: close what's on top, and at the top level ask before quitting.
-            if (kb != null && kb.escapeKey.wasPressedThisFrame && SettingsPanel.ClosedFrame != Time.frameCount && m_GuideOpenFrame < Time.frameCount - 1)
+            if (BackKey.PressedThisFrame && SettingsPanel.ClosedFrame != Time.frameCount && m_GuideOpenFrame < Time.frameCount - 1)
             {
                 if (m_QuitConfirm.activeSelf) CloseQuitConfirm();
                 else if (m_Popup.activeSelf) ClosePopup();

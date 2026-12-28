@@ -94,7 +94,12 @@ namespace DeadFrequency.UI
                 child.SetParent(m_Safe, false);
                 i--;
             }
-            if (first && insertAt >= 0) m_Safe.SetSiblingIndex(insertAt);
+            if (first && insertAt >= 0)
+            {
+                // Moving the safe rect up shifts everything between by one, so popups built after stay on top of it.
+                if (m_Safe.GetSiblingIndex() < insertAt) insertAt--;
+                m_Safe.SetSiblingIndex(insertAt);
+            }
             m_ChildCount = m_Canvas.childCount;
         }
     }

@@ -28,7 +28,9 @@ namespace DeadFrequency.UI
             var scaler = go.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = PlatformInfo.IsMobile ? new Vector2(1600f, 900f) : ReferenceResolution;
-            scaler.matchWidthOrHeight = PlatformInfo.IsMobile ? 1f : 0.5f; // phones are wide and short: fit the height
+            // Phones are wider than 16:9, so Expand fits the height; tablets (3:2, 4:3) are narrower, so it fits the width.
+            if (PlatformInfo.IsMobile) scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            else scaler.matchWidthOrHeight = 0.5f;
             if (safeArea) SafeAreaFitter.Attach(canvas); // phones: keep UI clear of notches and camera holes
             return canvas;
         }
@@ -439,6 +441,7 @@ namespace DeadFrequency.UI
             var accent = Panel(card.transform, "Accent", GameColors.Accent);
             accent.raycastTarget = false;
             Place(accent.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -14f), new Vector2(120f, 5f), new Vector2(0.5f, 1f));
+            accent.gameObject.AddComponent<LayoutElement>().ignoreLayout = true; // not a row of the card's content
             return card.rectTransform;
         }
 
