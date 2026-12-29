@@ -11,6 +11,7 @@ import sys
 
 REF = sys.argv[1] if len(sys.argv) > 1 else "main"
 OUT = "docs/GIT_REPORT.md"
+STORE = "https://denis-tang.itch.io/dead-frequency"
 
 
 def git(*args):
@@ -56,12 +57,26 @@ lines = [
     "| Authors | " + ", ".join(f"{a} ({n})" for a, n in authors.most_common()) + " |",
     "| Commit types | " + ", ".join(f"{k} {n}" for k, n in kinds.most_common()) + " |",
     "",
+    "## Public release",
+    "",
+    f"The Android version is published on itch.io: <{STORE}>",
+    "",
+    "| | |",
+    "|---|---|",
+    "| Version | 1.0.0, released 2026-12-29 (free, donations optional) |",
+    "| Download | `DeadFrequency-1.0.0.apk`, Android 8.0 or newer, 64-bit |",
+    "| Play modes | Solo offline, online rooms with a 6-letter code (Unity Relay), LAN |",
+    "| Source | `feature/android` branch |",
+    "| Tested | Signed build on a real tablet: solo, and an online match with a PC client |",
+    "",
+    "![Public itch.io page of Dead Frequency](itch/store_page.png)",
+    "",
     "## Branching model",
     "",
     "- `main` — the submitted version; updated by merging `develop`.",
     "- `develop` — integration branch; every feature branch is merged here with `--no-ff`, so each feature stays visible as a unit.",
     "- `feature/*` — one branch per milestone (project setup, combat core, supplies & delivery, dedicated server & audio, art pass, UI & settings).",
-    "- `feature/android` — extension work after the assignment scope (mobile port, Relay join codes); not part of the submission.",
+    "- `feature/android` — extension work after the assignment scope (mobile port, Relay join codes), published on itch.io; the assignment itself is on `main`.",
     "",
     "Commit messages follow *Conventional Commits* (`feat(scope): …`, `fix(scope): …`, `docs: …`, `test: …`).",
     "",
