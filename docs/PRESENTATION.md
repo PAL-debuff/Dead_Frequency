@@ -1,87 +1,63 @@
 # Dead Frequency — presentation (CMD3833)
 
-**Time limit: 5–7 minutes including the live demo.** Plan: 6:50. The rubric asks for four things, marked ①–④ below:
+**Time limit: 5–7 minutes including the live demo.** Plan: 6:40. The rubric asks for four things, marked ①–④ below:
 ① theme and concept, ② a demo with at least two players connected, ③ one networking challenge and how it was solved,
 ④ polished features (sound, VFX, UI).
 
-Slides: `docs/Dead_Frequency_Presentation.pptx` (8 slides). Before starting, have the demo running:
-`tools\DemoRun.ps1 -MatchSeconds 150` (dedicated server + two clients in the lobby), see `docs/DEMO_CHECKLIST.md`.
+Slides: `docs/Dead_Frequency_Presentation.pptx` (9 slides, the same script is in the speaker notes). Before starting,
+have the demo running: `tools\DemoRun.ps1 -MatchSeconds 150` (dedicated server + two clients in the lobby), see
+`docs/DEMO_CHECKLIST.md`.
 
 | # | Slide | Time | Running total |
 |---|---|---|---|
-| 1 | Title | 0:20 | 0:20 |
-| 2 | Theme & concept ① | 0:45 | 1:05 |
-| 3 | How it maps to the brief | 0:35 | 1:40 |
-| 4 | Live demo ② ④ (switch to the game) | 2:50 | 4:30 |
-| 5 | Networking challenge: predicted pickups ③ | 1:00 | 5:30 |
-| 6 | Architecture & server authority | 0:40 | 6:10 |
-| 7 | Released on itch.io | 0:20 | 6:30 |
-| 8 | Summary & thanks | 0:20 | 6:50 |
+| 1 | Title | 0:15 | 0:15 |
+| 2 | Project overview ① | 0:30 | 0:45 |
+| 3 | Game design ① | 0:45 | 1:30 |
+| 4 | Audiovisual design ④ | 0:30 | 2:00 |
+| 5 | Live demo: two players ② ④ | 2:35 | 4:35 |
+| 6 | Essential networking concepts | 0:35 | 5:10 |
+| 7 | Technical challenge: lag ③ | 1:00 | 6:10 |
+| 8 | Released on itch.io | 0:20 | 6:30 |
+| 9 | Thank you | 0:10 | 6:40 |
 
 ---
 
-## 1. Title (0:20)
-**Dead Frequency** — co-op zombie survival for 1–4 players. Unity 6.3, Netcode for GameObjects.
-*Say:* "The town has fallen, and the military will only answer a working radio. You and your friends have to
-survive the horde long enough to build one."
+## 1. Title (0:15)
+Good morning. The town has fallen, and the military will only answer a working radio. This is Dead Frequency, a co-op zombie survival game for one to four players, built with Unity and Netcode for GameObjects.
 
-## 2. Theme & concept ① (0:45)
-- Top-down co-op survival: weapons fire automatically, so players focus on moving, scavenging and teamwork.
-- Scavenge parts (fuel, batteries, circuit boards, medicine) from the gas station and stores.
-- Deliver the right parts to camp stations: radio tower, generator, medical tent, armory.
-- Three radio signals call the helicopter; reach the helipad before time runs out. If everyone goes down, you lose.
+## 2. Project overview ① (0:30)
+The brief is a kitchen game: collect ingredients, prepare them and deliver recipes. I kept those systems and moved them into a zombie town. Ingredients became scavenged parts, the cutting counter became a workbench, and the delivery counters became camp stations. I built the networking first, then combat and supplies, then art, sound and interface, then tested it with automated players, and finally released it.
 
-## 3. How it maps to the brief (0:35)
-| Brief | Dead Frequency |
-|---|---|
-| Ingredients & spawners | Scavenged parts from pooled spawners in six zones |
-| Cutting counter | Workbench: hold to craft scrap → antenna, gunpowder → ammo |
-| Recipes & delivery counter | Stations that accept specific part combinations |
-| Win / lose | Evacuate after three signals, or get overrun / run out of time |
+## 3. Game design ① (0:45)
+Weapons fire on their own, so players focus on moving, carrying parts and helping each other. Each player carries only one part, so the team is faster when it splits up but safer together. Every camp station needs a specific combination. The radio tower needs a car battery, a circuit board and an antenna. Zombies drop XP, and the team picks upgrades. After three radio signals the helicopter comes. If everybody is down or nobody reaches the helipad in time, the team loses. The game is for friends who want a short match: at most ten minutes.
 
-## 4. Live demo ② ④ (2:50) — switch to the game windows
-Two clients are already in the lobby; the dedicated server window shows its status line.
-1. **(0:20) Connection.** Point at the server window: "Dedicated server, two clients connected." Mention the main
-   menu has Host, Client and Server buttons. Both players press READY → synced **countdown**.
-2. **(0:40) Movement & sync.** Move both players; animations match on both screens. Press **F1** (network overlay:
-   RTT, corrections).
-3. **(0:50) Interaction.** Pick up a part (sparkle + sound + held item), deliver a *wrong* part (rejected toast),
-   then the right one (slot lights up with a flash). Finish an order → **order complete** burst, sound, toast.
-4. **(0:30) Prediction.** Press **F2** to turn prediction off: movement now lags by the round trip. Turn it back on.
-5. **(0:30) Game flow.** The **timer** runs out (or everyone goes down) → the **results screen** appears on both
-   clients at once, with time survived, kills and each player's status.
+## 4. Audiovisual design ④ (0:30)
+Every important action has a visual effect, a sound and a reaction in the interface. For example, a pickup sparkles, a delivered part lights up its slot, and a completed order shows a banner. All sounds and music are generated by code. The drums get louder when zombies are close, so you can hear danger before you see it. Listen for that in the demo.
 
-*If anything fails: play the backup video and keep talking over it.*
+## 5. Live demo: two players ② ④ (2:35)
+SWITCH TO THE GAME NOW. Before class, run tools\DemoRun.ps1 -MatchSeconds 150 (a dedicated server and two clients in the lobby).
 
-## 5. Networking challenge: predicted pickups ③ (1:00)
-**Problem:** picking up is server-authoritative, so with ~150 ms ping, pressing the key and waiting for the server
-felt broken — and if the client simply took the item, two players could both "have" the same one.
-**Solution:**
-- The client **predicts** the pickup instantly (item in hands, world item hidden locally) and tags the request
-  with a sequence number.
-- The **server re-checks** everything (range with a small tolerance, item still free, hands empty) and replies.
-- On rejection the client **rolls back**: the item reappears, the hands empty, and the reason is shown.
-**Evidence:** an automated test asks for an item 50 m away → predicted instantly → server answers *TooFar* →
-rolled back cleanly. Two players racing for one item: the loser sees "Too slow — someone else got it!".
+1. Connect: the main menu has Host, Client and Server options. Both players press READY and see the same countdown.
+2. Move: both screens show the same movement and animation. F1 shows the network overlay.
+3. Pick up a part: sparkle and sound.
+4. Deliver a wrong part first (rejected), then the right one. Complete an order.
+5. Finish: the results screen opens for both players at the same moment.
 
-## 6. Architecture & server authority (0:40)
-- **MVC:** Model = data & definitions; Controller = server-authoritative NetworkBehaviours; View = visuals and audio only.
-- **Server decides everything:** spawning, recipe validation, damage, XP, scoring. Clients send inputs and requests.
-- **Movement:** client prediction + reconciliation with a deterministic motor. At 160 ms ping and 2 % packet loss:
-  0 corrections.
-- **Bandwidth:** RPCs for events, NetworkVariables for state, timers replicate one end time, pooled network objects,
-  combat events batched per tick.
-- **Connections:** timeouts, readable disconnect reasons, reconnect within 90 s restores the player, dedicated server build.
+Optional: F2 turns prediction off to show the lag, then turn it on again.
 
-## 7. Released on itch.io (0:20)
-<https://denis-tang.itch.io/dead-frequency> (QR code on the slide)
-*Say:* "After the assignment scope I ported the game to Android and published it on itch.io. It plays offline, or online
-with a 6-letter room code, and I tested it on a real tablet."
-*Running late? Skip this slide: just point at the QR code.*
+If anything fails, play the backup video in the DemoVideo folder and keep talking. The clip on this slide is recorded footage and loops.
 
-## 8. Summary & thanks (0:20)
-"Dead Frequency covers the whole brief — networked interactables, spawners with pooling, recipe stations,
-server authority, prediction, and a synced game flow — in an original theme. Thank you. Questions?"
+## 6. Essential networking concepts (0:35)
+Three ideas hold the multiplayer together. First, server authority: players only send inputs and requests. The server decides where items appear, whether a recipe is correct, how much damage is done and who wins. That prevents cheating and keeps every screen the same. Second, prediction: your own movement and pickups are shown at once. Third, connections: if something goes wrong, the player gets a clear reason, and someone who drops out has 90 seconds to return with their health, weapons and position. To save bandwidth, one-time events are sent once, and lasting state is only sent when it changes.
+
+## 7. Technical challenge: lag ③ (1:00)
+My biggest challenge was lag. Pickups are decided by the server, so with about 150 milliseconds of delay, nothing seemed to happen when you pressed the key. If the player's computer decides instead, two players can both take the same item. The solution combines both. One: the item appears in your hands at once. Two: the server checks that you are alive, close enough, that the item is still there and your hands are empty. Three: if the answer is yes, nothing changes. If it is no, the item goes back and you see why, for example: Too slow, someone else got it. Movement uses the same idea. In a test with 160 milliseconds ping and two percent packet loss, the server made zero movement corrections.
+
+## 8. Released on itch.io (0:20)
+After the assignment scope I ported the game to Android and published it on itch.io. It can be played alone without internet, or online by sharing a room code. Scan the code to open the page: https://denis-tang.itch.io/dead-frequency. Short of time? Just point at the QR code.
+
+## 9. Thank you (0:10)
+Dead Frequency turns the kitchen brief into a zombie rescue, with two or more players in sync, a server that decides, and controls that still feel instant. Thank you. Any questions?
 
 ---
 
