@@ -12,7 +12,7 @@ PDF 要求打包（zip 或 rar）：游戏源代码、database schema、git repo
 | 游戏源代码 | `main` 分支的 Unity 项目，打包方法见下 |
 | Database schema | `docs/DATA_SCHEMA.md`（游戏不使用数据库，文档描述数据模型、网络同步数据和本地存储） |
 | Git report URL | 仓库链接 <https://github.com/PAL-debuff/2D-Multiplayer-Game>，加上 `docs/GIT_REPORT.md` |
-| 演讲幻灯片 | `docs/Dead_Frequency_Presentation.pptx`（另存一份 PDF 一起放进去，防止老师电脑没有 PowerPoint） |
+| 演讲幻灯片 | `Dead_Frequency_Presentation.pptx`，不放在仓库里，单独提交（另存一份 PDF 一起放进去，防止老师电脑没有 PowerPoint） |
 | 加分：公开发布 | itch.io 页面 <https://denis-tang.itch.io/dead-frequency>，截图在 `docs/itch/store_page.png` |
 | 可选：可运行版本 | `Builds/Client` 和 `Builds/Server` 文件夹，评分标准里有一项是能构建客户端和专用服务器 |
 
@@ -42,5 +42,5 @@ Compress-Archive -Path Assets, Packages, ProjectSettings, docs, tools, README.md
 - [ ] 菜单 **Dead Frequency → Build → Client** 和 **Dedicated Server** 都构建成功。
 - [ ] 运行 `powershell -ExecutionPolicy Bypass -File tools\DemoRun.ps1 -Bots -MatchSeconds 60`，两个客户端都能连上服务器并打完一局。
 - [ ] 重新生成 git 报告，让它包含最后一次提交：`python tools/git_report.py main`，然后提交并推送。
-- [ ] 幻灯片按 `docs/PRESENTATION.md` 的时间表计时排练一遍，控制在 7 分钟以内。
+- [ ] 幻灯片按备注里的讲稿计时排练一遍，控制在 7 分钟以内。
 - [ ] 备用演示视频已经录好（见 `docs/DEMO_CHECKLIST.md`）。
