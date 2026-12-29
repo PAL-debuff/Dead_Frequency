@@ -94,10 +94,10 @@ namespace DeadFrequency.EditorTools
                 PlayerSettings.Android.useCustomKeystore = false;
                 return true;
             }
-            string keystore = System.Environment.GetEnvironmentVariable("DF_KEYSTORE");
-            string storePass = System.Environment.GetEnvironmentVariable("DF_KEYSTORE_PASS");
-            string alias = System.Environment.GetEnvironmentVariable("DF_KEY_ALIAS");
-            string keyPass = System.Environment.GetEnvironmentVariable("DF_KEY_PASS");
+            string keystore = SigningVariable("DF_KEYSTORE");
+            string storePass = SigningVariable("DF_KEYSTORE_PASS");
+            string alias = SigningVariable("DF_KEY_ALIAS");
+            string keyPass = SigningVariable("DF_KEY_PASS");
             if (string.IsNullOrEmpty(keystore) || !File.Exists(keystore) || string.IsNullOrEmpty(storePass) || string.IsNullOrEmpty(alias))
             {
                 if (allowDebugKey)
@@ -119,6 +119,15 @@ namespace DeadFrequency.EditorTools
             PlayerSettings.Android.keyaliasName = alias;
             PlayerSettings.Android.keyaliasPass = string.IsNullOrEmpty(keyPass) ? storePass : keyPass;
             return true;
+        }
+
+        /// <summary>Also reads the saved user variable, so a key set up while Unity is open works without a restart.</summary>
+        static string SigningVariable(string name)
+        {
+            string value = System.Environment.GetEnvironmentVariable(name);
+            return string.IsNullOrEmpty(value)
+                ? System.Environment.GetEnvironmentVariable(name, System.EnvironmentVariableTarget.User)
+                : value;
         }
 
         public static void ConfigureAndroid()

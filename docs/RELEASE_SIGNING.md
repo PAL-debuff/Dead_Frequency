@@ -9,6 +9,13 @@ Google Play 要求上传的 AAB 必须用你自己的**上传密钥（upload key
 
 ## 1. 生成密钥（只做一次）
 
+最简单的方法：在项目文件夹里运行下面的脚本。它会让你**自己输入**密码，然后生成密钥并设置好第 2 步的 4 个环境变量；已有密钥时不会覆盖。
+
+```powershell
+powershell.exe -ExecutionPolicy Bypass -File .\tools\New-ReleaseKeystore.ps1
+```
+
+用了脚本就可以直接跳到第 3 步。想手动做的话，
 在 PowerShell 里运行下面的命令（`keytool` 来自 Unity 自带的 JDK）。运行后它会让你**自己输入**密码，以及名字、地区等信息：
 
 ```powershell
@@ -37,7 +44,7 @@ Google Play 要求上传的 AAB 必须用你自己的**上传密钥（upload key
 [Environment]::SetEnvironmentVariable("DF_KEY_PASS", "你的密码", "User")
 ```
 
-设置完要**完全关闭 Unity Hub 和 Unity 再重新打开**，新的环境变量才会生效。
+设置完不用重启 Unity，构建菜单会直接读取用户环境变量。
 
 ## 3. 构建正式版
 
