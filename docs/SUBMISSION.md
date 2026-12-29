@@ -13,6 +13,7 @@ PDF 要求打包（zip 或 rar）：游戏源代码、database schema、git repo
 | Database schema | `docs/DATA_SCHEMA.md`（游戏不使用数据库，文档描述数据模型、网络同步数据和本地存储） |
 | Git report URL | 仓库链接 <https://github.com/PAL-debuff/2D-Multiplayer-Game>，加上 `docs/GIT_REPORT.md` |
 | 演讲幻灯片 | `docs/Dead_Frequency_Presentation.pptx`（另存一份 PDF 一起放进去，防止老师电脑没有 PowerPoint） |
+| 加分：公开发布 | itch.io 页面 <https://denis-tang.itch.io/dead-frequency>，截图在 `docs/itch/store_page.png` |
 | 可选：可运行版本 | `Builds/Client` 和 `Builds/Server` 文件夹，评分标准里有一项是能构建客户端和专用服务器 |
 
 ## 打包源代码（用干净的 `main`）

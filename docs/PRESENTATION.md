@@ -1,10 +1,10 @@
 # Dead Frequency — presentation (CMD3833)
 
-**Time limit: 5–7 minutes including the live demo.** Plan: 6:30. The rubric asks for four things, marked ①–④ below:
+**Time limit: 5–7 minutes including the live demo.** Plan: 6:50. The rubric asks for four things, marked ①–④ below:
 ① theme and concept, ② a demo with at least two players connected, ③ one networking challenge and how it was solved,
 ④ polished features (sound, VFX, UI).
 
-Slides: `docs/Dead_Frequency_Presentation.pptx` (7 slides). Before starting, have the demo running:
+Slides: `docs/Dead_Frequency_Presentation.pptx` (8 slides). Before starting, have the demo running:
 `tools\DemoRun.ps1 -MatchSeconds 150` (dedicated server + two clients in the lobby), see `docs/DEMO_CHECKLIST.md`.
 
 | # | Slide | Time | Running total |
@@ -15,7 +15,8 @@ Slides: `docs/Dead_Frequency_Presentation.pptx` (7 slides). Before starting, hav
 | 4 | Live demo ② ④ (switch to the game) | 2:50 | 4:30 |
 | 5 | Networking challenge: predicted pickups ③ | 1:00 | 5:30 |
 | 6 | Architecture & server authority | 0:40 | 6:10 |
-| 7 | Summary & thanks | 0:20 | 6:30 |
+| 7 | Released on itch.io | 0:20 | 6:30 |
+| 8 | Summary & thanks | 0:20 | 6:50 |
 
 ---
 
@@ -72,7 +73,13 @@ rolled back cleanly. Two players racing for one item: the loser sees "Too slow �
   combat events batched per tick.
 - **Connections:** timeouts, readable disconnect reasons, reconnect within 90 s restores the player, dedicated server build.
 
-## 7. Summary & thanks (0:20)
+## 7. Released on itch.io (0:20)
+<https://denis-tang.itch.io/dead-frequency> (QR code on the slide)
+*Say:* "After the assignment scope I ported the game to Android and published it on itch.io. It plays offline, or online
+with a 6-letter room code, and I tested it on a real tablet."
+*Running late? Skip this slide: just point at the QR code.*
+
+## 8. Summary & thanks (0:20)
 "Dead Frequency covers the whole brief — networked interactables, spawners with pooling, recipe stations,
 server authority, prediction, and a synced game flow — in an original theme. Thank you. Questions?"
 
@@ -103,8 +110,8 @@ A bot harness plays full matches automatically (deliveries, rejected pickups, sc
 (160 ms, ±10 ms jitter, 2 % loss), a headless dedicated server run, and edit-mode unit tests (e.g. motor determinism).
 
 **What would you improve next?**
-Host migration, matchmaking, more maps. An Android port with Unity Relay join codes already exists on the
-`feature/android` branch.
+Host migration, matchmaking, more maps. An Android port with Unity Relay join codes is already published at
+<https://denis-tang.itch.io/dead-frequency> (source: `feature/android` branch).
 
 **Why object pooling?**
 Zombies, XP orbs and items spawn and despawn constantly; pooling through `INetworkPrefabInstanceHandler` avoids

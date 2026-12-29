@@ -1,27 +1,41 @@
 # Git report — Dead Frequency
 
 Repository: <https://github.com/PAL-debuff/2D-Multiplayer-Game>  
-Report for `main` generated on 2026-12-13 by `tools/git_report.py`.
+Report for `main` generated on 2026-12-29 by `tools/git_report.py`.
 
 ## Summary
 
 | | |
 |---|---|
-| Commits on `main` | 56 (47 changes + 9 merges) |
+| Commits on `main` | 59 (50 changes + 9 merges) |
 | First / last commit | 2026-11-27 / 2026-12-13 |
-| Authors | PAL-debuff (56) |
-| Commit types | feat 27, docs 6, test 4, other 3, chore 3, fix 3, tools 1 |
+| Authors | PAL-debuff (59) |
+| Commit types | feat 28, docs 8, test 4, other 3, chore 3, fix 3, tools 1 |
+
+## Public release
+
+The Android version is published on itch.io: <https://denis-tang.itch.io/dead-frequency>
+
+| | |
+|---|---|
+| Version | 1.0.0, released 2026-12-29 (free, donations optional) |
+| Download | `DeadFrequency-1.0.0.apk`, Android 8.0 or newer, 64-bit |
+| Play modes | Solo offline, online rooms with a 6-letter code (Unity Relay), LAN |
+| Source | `feature/android` branch |
+| Tested | Signed build on a real tablet: solo, and an online match with a PC client |
+
+![Public itch.io page of Dead Frequency](itch/store_page.png)
 
 ## Branching model
 
 - `main` — the submitted version; updated by merging `develop`.
 - `develop` — integration branch; every feature branch is merged here with `--no-ff`, so each feature stays visible as a unit.
 - `feature/*` — one branch per milestone (project setup, combat core, supplies & delivery, dedicated server & audio, art pass, UI & settings).
-- `feature/android` — extension work after the assignment scope (mobile port, Relay join codes); not part of the submission.
+- `feature/android` — extension work after the assignment scope (mobile port, Relay join codes), published on itch.io; the assignment itself is on `main`.
 
 Commit messages follow *Conventional Commits* (`feat(scope): …`, `fix(scope): …`, `docs: …`, `test: …`).
 
-Remote branches: `develop`, `feature/android`, `feature/art-pass`, `feature/combat-core`, `feature/project-setup`, `feature/server-audio-polish`, `feature/supplies-delivery`, `feature/ui-settings-polish`, `main`
+Remote branches: `develop`, `feature/android`, `feature/android-release`, `feature/art-pass`, `feature/combat-core`, `feature/menu-commercial`, `feature/project-setup`, `feature/server-audio-polish`, `feature/supplies-delivery`, `feature/ui-commercial`, `feature/ui-settings-polish`, `main`
 
 ## Merges
 
@@ -42,7 +56,7 @@ Remote branches: `develop`, `feature/android`, `feature/art-pass`, `feature/comb
 | Week | Commits |
 |---|---|
 | 1 | 45 |
-| 3 | 11 |
+| 3 | 14 |
 
 ## All commits (oldest first)
 
@@ -104,3 +118,6 @@ Remote branches: `develop`, `feature/android`, `feature/art-pass`, `feature/comb
 | 2026-12-11 | [`a1328dc`](https://github.com/PAL-debuff/2D-Multiplayer-Game/commit/a1328dc) | PAL-debuff | merge: pickup/delivery particles, presentation, slides and submission docs |
 | 2026-12-11 | [`0fb31f6`](https://github.com/PAL-debuff/2D-Multiplayer-Game/commit/0fb31f6) | PAL-debuff | docs: git report for the submission |
 | 2026-12-13 | [`1b89d75`](https://github.com/PAL-debuff/2D-Multiplayer-Game/commit/1b89d75) | PAL-debuff | UI overhaul: commercial-style HUD, cards, menus and feedback |
+| 2026-12-13 | [`1ac5ccf`](https://github.com/PAL-debuff/2D-Multiplayer-Game/commit/1ac5ccf) | PAL-debuff | docs: refresh git report after the UI overhaul |
+| 2026-12-13 | [`ab6b51e`](https://github.com/PAL-debuff/2D-Multiplayer-Game/commit/ab6b51e) | PAL-debuff | docs: slide deck screenshots show the new UI |
+| 2026-12-13 | [`0066136`](https://github.com/PAL-debuff/2D-Multiplayer-Game/commit/0066136) | PAL-debuff | feat(ui): commercial-style main menu |
